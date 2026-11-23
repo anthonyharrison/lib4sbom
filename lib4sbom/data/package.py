@@ -233,22 +233,23 @@ class SBOMPackage:
             "rfc-9116",
             "other",
         ]
-        # Allow multiple entries
-        if category in [
-            "SECURITY",
-            "PACKAGE-MANAGER",
-            "PACKAGE_MANAGER",
-        ] and ref_type in ["cpe22Type", "cpe23Type", "purl"]:
-            reference_entry = [category, ref_type.strip(), locator]
-        else:
-            # Validate type CycloneDX has many more reference types
-            if ref_type.lower() not in valid_categories:
-                ref_type = "other"
-            reference_entry = [category, ref_type.lower().strip(), locator]
-        if "externalreference" in self.package:
-            self.package["externalreference"].append(reference_entry)
-        else:
-            self.package["externalreference"] = [reference_entry]
+        if len(locator) > 0:
+            # Allow multiple entries
+            if category in [
+                "SECURITY",
+                "PACKAGE-MANAGER",
+                "PACKAGE_MANAGER",
+            ] and ref_type in ["cpe22Type", "cpe23Type", "purl"]:
+                reference_entry = [category, ref_type.strip(), locator]
+            else:
+                # Validate type CycloneDX has many more reference types
+                if ref_type.lower() not in valid_categories:
+                    ref_type = "other"
+                reference_entry = [category, ref_type.lower().strip(), locator]
+            if "externalreference" in self.package:
+                self.package["externalreference"].append(reference_entry)
+            else:
+                self.package["externalreference"] = [reference_entry]
 
     def _escape(self, str):
         escaped = ""
@@ -284,7 +285,8 @@ class SBOMPackage:
             self.set_externalreference("SECURITY", cpetype, new_vector)
 
     def set_purl(self, purl_value):
-        self.set_externalreference("PACKAGE_MANAGER", "purl", purl_value)
+        if len(purl_value) > 0:
+            self.set_externalreference("PACKAGE_MANAGER", "purl", purl_value)
 
     def set_copyrighttext(self, text):
         if len(text) > 0:

@@ -446,14 +446,15 @@ class SPDXGenerator:
                         if not purl_validator.validate():
                             # correct PURL value
                             ref_value = purl_validator.fix()
-                    self.generateTag(
-                        "ExternalRef",
-                        reference[0].replace("_", "-")
-                        + " "
-                        + reference[1]
-                        + " "
-                        + ref_value,
-                    )
+                    if len(ref_value) > 0:
+                        self.generateTag(
+                            "ExternalRef",
+                            reference[0].replace("_", "-")
+                            + " "
+                            + reference[1]
+                            + " "
+                            + ref_value,
+                        )
 
     def generateJSONPackageDetails(
         self, package, id, package_info, parent_id, relationship
@@ -600,14 +601,15 @@ class SPDXGenerator:
                         if not purl_validator.validate():
                             # correct PURL value
                             ref_value = purl_validator.fix()
-                    reference_data = dict()
-                    reference_data["referenceCategory"] = reference[0].replace("_", "-")
-                    reference_data["referenceType"] = reference[1]
-                    reference_data["referenceLocator"] = ref_value
-                    if "externalRefs" in component:
-                        component["externalRefs"].append(reference_data)
-                    else:
-                        component["externalRefs"] = [reference_data]
+                    if len(ref_value) > 0:
+                        reference_data = dict()
+                        reference_data["referenceCategory"] = reference[0].replace("_", "-")
+                        reference_data["referenceType"] = reference[1]
+                        reference_data["referenceLocator"] = ref_value
+                        if "externalRefs" in component:
+                            component["externalRefs"].append(reference_data)
+                        else:
+                            component["externalRefs"] = [reference_data]
         self.component.append(component)
 
     def generateTagFileDetails(self, file, id, file_info, parent_id, relationship):

@@ -600,14 +600,15 @@ class SPDX3Generator:
                         if not purl_validator.validate():
                             # correct PURL value
                             ref_value = purl_validator.fix()
-                    reference_data = dict()
-                    reference_data["referenceCategory"] = reference[0].replace("_", "-")
-                    reference_data["referenceType"] = reference[1]
-                    reference_data["referenceLocator"] = ref_value
-                    if "externalRefs" in component:
-                        component["externalRefs"].append(reference_data)
-                    else:
-                        component["externalRefs"] = [reference_data]
+                    if len(ref_value) > 0:
+                        reference_data = dict()
+                        reference_data["referenceCategory"] = reference[0].replace("_", "-")
+                        reference_data["referenceType"] = reference[1]
+                        reference_data["referenceLocator"] = ref_value
+                        if "externalRefs" in component:
+                            component["externalRefs"].append(reference_data)
+                        else:
+                            component["externalRefs"] = [reference_data]
         if "property" in package_info:
             extension = []
             for prop in package_info["property"]:
