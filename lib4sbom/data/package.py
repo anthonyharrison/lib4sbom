@@ -171,12 +171,10 @@ class SBOMPackage:
         license_id = self.license.find_license(license_info)
         # Only include if valid license
         if license_id != "UNKNOWN":
-            if "licenseinfoinfile" in self.package:
+            if "licenseinfoinfiles" in self.package:
                 self.package["licenseinfoinfiles"].append(license_info)
             else:
                 self.package["licenseinfoinfiles"] = [license_info]
-
-        self.package["licenseinfoinfiles"] = license_info
 
     def set_attribution(self, value):
         # Allow multiple entries
