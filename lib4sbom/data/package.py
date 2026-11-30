@@ -272,10 +272,12 @@ class SBOMPackage:
             # Validate vector
             elements = vector.replace("\\:", "$").split(":")
             if cpetype == "cpe23Type":
+                part = self._escape(elements[2])
                 supplier = self._escape(elements[3].replace(" ", "_").lower())
                 package = self._escape(elements[4])
                 version = self._escape(elements[5])
-                new_vector = f"cpe:2.3:a:{supplier}:{package}:{version}:*:*:*:*:*:*:*"
+                trailing = ":".join(elements[6:]).replace("$", "\\:")
+                new_vector = f"cpe:2.3:{part}:{supplier}:{package}:{version}:{trailing}"
             else:
                 supplier = self._escape(elements[2].replace(" ", "_").lower())
                 package = self._escape(elements[3])
