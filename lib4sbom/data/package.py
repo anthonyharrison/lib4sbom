@@ -272,10 +272,19 @@ class SBOMPackage:
             # Validate vector
             elements = vector.replace("\\:", "$").split(":")
             if cpetype == "cpe23Type":
+                part = elements[2].lower()
                 supplier = self._escape(elements[3].replace(" ", "_").lower())
                 package = self._escape(elements[4])
                 version = self._escape(elements[5])
-                new_vector = f"cpe:2.3:a:{supplier}:{package}:{version}:*:*:*:*:*:*:*"
+                # CPE 2.3 has seven attributes after version. Preserve the
+                # input values, including wildcards, and pad omitted trailing
+                # attributes with wildcards. Escaped colons were protected with
+                # '$' while splitting and need to be restored.
+                trailing = (elements[6:] + ["*"] * 7)[:7]
+                trailing = [element.replace("$", "\\:") for element in trailing]
+                new_vector = ":".join(
+                    ["cpe", "2.3", part, supplier, package, version, *trailing]
+                )
             else:
                 supplier = self._escape(elements[2].replace(" ", "_").lower())
                 package = self._escape(elements[3])
