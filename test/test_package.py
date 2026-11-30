@@ -130,6 +130,10 @@ class TestPackage:
             test_item.set_cpe(cpe)
             assert test_item.get_cpe() == cpe
 
+        test_item = test_module()
+        test_item.set_cpe("cpe:2.3:a:vendor:product:1.0")
+        assert test_item.get_cpe() == "cpe:2.3:a:vendor:product:1.0:*:*:*:*:*:*:*"
+
     def test_set_externalreference(self):
         test_item = test_module()
         test_item.set_externalreference("category", "type", "test_externalreference")

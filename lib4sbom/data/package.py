@@ -276,8 +276,13 @@ class SBOMPackage:
                 supplier = self._escape(elements[3].replace(" ", "_").lower())
                 package = self._escape(elements[4])
                 version = self._escape(elements[5])
-                trailing = ":".join(elements[6:]).replace("$", "\\:")
-                new_vector = f"cpe:2.3:{part}:{supplier}:{package}:{version}:{trailing}"
+                # CPE 2.3 carries seven attributes after version. Preserve input
+                # values and pad omitted trailing attributes with wildcards.
+                trailing = (elements[6:] + ["*"] * 7)[:7]
+                trailing = [element.replace("$", "\\:") for element in trailing]
+                new_vector = ":".join(
+                    ["cpe", "2.3", part, supplier, package, version, *trailing]
+                )
             else:
                 supplier = self._escape(elements[2].replace(" ", "_").lower())
                 package = self._escape(elements[3])
