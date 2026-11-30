@@ -124,6 +124,12 @@ class TestPackage:
             == "cpe:2.3:a:openbsd:openssh:9.3:p2:*:*:*:*:*:*"
         )
 
+        for part in ("*", "-"):
+            test_item = test_module()
+            cpe = f"cpe:2.3:{part}:vendor:product:1.0:*:*:*:*:*:*:*"
+            test_item.set_cpe(cpe)
+            assert test_item.get_cpe() == cpe
+
     def test_set_externalreference(self):
         test_item = test_module()
         test_item.set_externalreference("category", "type", "test_externalreference")
