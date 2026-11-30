@@ -302,7 +302,8 @@ class SPDXParser:
                     else:
                         packages[package_tuple] = spdx_package.get_package()
                     version = DEFAULT_VERSION
-                package = line_elements[1].strip().rstrip("\n")
+                # Package names may contain ':' (for example Maven groupId:artifactId)
+                package = line[len("PackageName:") :].strip().rstrip("\n")
                 # Reset all variables
                 spdx_package.initialise()
                 spdx_package.set_name(package)
