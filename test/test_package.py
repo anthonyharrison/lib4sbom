@@ -135,6 +135,20 @@ class TestPackage:
             "test_externalreference2",
         ]
 
+    def test_set_cpe23_preserves_part_and_trailing_fields(self):
+        test_item = test_module()
+        test_item.set_cpe(
+            "cpe:2.3:o:debian:debian_linux:12.0:*:*:*:*:*:*:*"
+        )
+        assert (
+            test_item.get_cpe()
+            == "cpe:2.3:o:debian:debian_linux:12.0:*:*:*:*:*:*:*"
+        )
+
+        test_item.initialise()
+        test_item.set_cpe("cpe:2.3:a:openbsd:openssh:9.3:p2:*:*:*:*:*:*")
+        assert test_item.get_cpe() == "cpe:2.3:a:openbsd:openssh:9.3:p2:*:*:*:*:*:*"
+
     def test_set_copyrighttext(self):
         test_item = test_module()
         test_item.set_copyrighttext("test_copyrighttext")
