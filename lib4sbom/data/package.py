@@ -24,18 +24,13 @@ class SBOMPackage:
 
     def _url_valid(self, url):
         url_pattern = (
-            "(http:\\/\\/www\\.|https:\\/\\/www\\.|http:\\/\\/|https:\\/\\/|ssh:\\/\\/|git:\\/\\/|svn:\\/\\/|sftp:"
-            "\\/\\/|ftp:\\/\\/)?[a-z0-9]+([\\-\\.]{1}[a-z0-9]+){0,100}\\.[a-z]{2,5}(:[0-9]{1,5})?(\\/.*)?"
+            "(?:(?:(?:git|svn)\\+)?(?:http|https|ssh|git|svn|sftp|ftp)://)?"
+            "[a-z0-9]+([\\-\\.]{1}[a-z0-9]+){0,100}\\.[a-z]{2,}(:[0-9]{1,5})?(\\/.*)?"
         )
         # Simple check to catch multiple URLs
         if " " in url:
             return False
-        check_url = re.match(url_pattern, url)
-        if check_url is None:
-            # No match
-            return False
-        # Check URL is fully matched
-        return check_url.group(0) == url
+        return re.fullmatch(url_pattern, url, re.IGNORECASE) is not None
 
     def initialise(self):
         self.package = {}
