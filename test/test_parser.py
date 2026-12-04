@@ -124,6 +124,33 @@ class TestParser:
                 a.parse_string(sbom_string)
             assert a.get_packages()
 
+    def test_parse_cyclonedx_xml_dependency_on_service(self):
+        xml_sbom = """<?xml version="1.0" encoding="UTF-8"?>
+<bom xmlns="http://cyclonedx.org/schema/bom/1.5" version="1">
+  <components>
+    <component type="library" bom-ref="pkg:pypi/requests@2.32.3">
+      <name>requests</name>
+      <version>2.32.3</version>
+      <purl>pkg:pypi/requests@2.32.3</purl>
+    </component>
+  </components>
+  <services>
+    <service bom-ref="svc-auth">
+      <name>auth-service</name>
+    </service>
+  </services>
+  <dependencies>
+    <dependency ref="pkg:pypi/requests@2.32.3">
+      <dependency ref="svc-auth"/>
+    </dependency>
+  </dependencies>
+</bom>
+"""
+        sbom_parser = SBOMParser()
+        sbom_parser.parse_string(xml_sbom)
+
+        assert len(sbom_parser.get_packages()) == 1
+
     def test_get_type(self):
         assert False
 
