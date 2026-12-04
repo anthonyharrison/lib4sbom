@@ -109,6 +109,31 @@ class TestPackage:
         test_item.set_licenseinfoinfiles("test_licenseinfoinfiles")
         assert test_item.get_value("licenseinfoinfiles") == "test_licenseinfoinfiles"
 
+    def test_set_cpe_preserves_part_update_and_trailing_fields(self):
+        test_item = test_module()
+        test_item.set_cpe("cpe:2.3:o:debian:debian_linux:12.0:*:*:*:*:*:*:*")
+        assert (
+            test_item.get_cpe()
+            == "cpe:2.3:o:debian:debian_linux:12.0:*:*:*:*:*:*:*"
+        )
+
+        test_item = test_module()
+        test_item.set_cpe("cpe:2.3:a:openbsd:openssh:9.3:p2:*:*:*:*:*:*")
+        assert (
+            test_item.get_cpe()
+            == "cpe:2.3:a:openbsd:openssh:9.3:p2:*:*:*:*:*:*"
+        )
+
+        for part in ("*", "-"):
+            test_item = test_module()
+            cpe = f"cpe:2.3:{part}:vendor:product:1.0:*:*:*:*:*:*:*"
+            test_item.set_cpe(cpe)
+            assert test_item.get_cpe() == cpe
+
+        test_item = test_module()
+        test_item.set_cpe("cpe:2.3:a:vendor:product:1.0")
+        assert test_item.get_cpe() == "cpe:2.3:a:vendor:product:1.0:*:*:*:*:*:*:*"
+
     def test_set_externalreference(self):
         test_item = test_module()
         test_item.set_externalreference("category", "type", "test_externalreference")
