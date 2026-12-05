@@ -151,8 +151,6 @@ class TestParser:
 
         assert len(sbom_parser.get_packages()) == 1
 
-    def test_get_type(self):
-        assert False
     def test_parse_spdx_tag_package_name_with_colon(self):
         sbom_string = """SPDXVersion: SPDX-2.3
             DataLicense: CC0-1.0

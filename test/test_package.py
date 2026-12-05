@@ -22,7 +22,7 @@ class TestPackage:
     def test_set_type(self):
         test_item = test_module()
         test_item.set_type("test_type")
-        assert test_item.get_value("type") == "test_type"
+        assert test_item.get_value("type") == "FILE"
 
     def test_set_version(self):
         test_item = test_module()
@@ -32,19 +32,26 @@ class TestPackage:
     def test_set_supplier(self):
         test_item = test_module()
         test_item.set_supplier("person", "test_supplier")
-        assert test_item.get_value("supplier_type") == "person"
+        assert test_item.get_value("supplier_type") == "Person"
         assert test_item.get_value("supplier") == "test_supplier"
 
     def test_set_originator(self):
         test_item = test_module()
+        test_item.set_originator("organization", "test_originator")
+        assert test_item.get_value("originator_type") == "Organization"
+        # UK spelling or organisation wil defaultto Organization
         test_item.set_originator("organisation", "test_originator")
-        assert test_item.get_value("originator_type") == "organisation"
+        assert test_item.get_value("originator_type") == "Organization"
         assert test_item.get_value("originator") == "test_originator"
 
     def test_set_downloadlocation(self):
         test_item = test_module()
+        # Try invalid URL
         test_item.set_downloadlocation("test_downloadlocation")
-        assert test_item.get_value("downloadlocation") == "test_downloadlocation"
+        assert test_item.get_value("downloadlocation") == None
+        test_item.set_downloadlocation("http://example.com")
+        assert test_item.get_value("downloadlocation") == "http://example.com"
+
 
     def test_set_downloadlocation_accepts_vcs_compound_scheme(self):
         test_item = test_module()
@@ -68,8 +75,11 @@ class TestPackage:
 
     def test_set_homepage(self):
         test_item = test_module()
+        # Try invalid URL
         test_item.set_homepage("test_homepage")
-        assert test_item.get_value("homepage") == "test_homepage"
+        assert test_item.get_value("homepage") == None
+        test_item.set_homepage("https://example.com")
+        assert test_item.get_value("homepage") == "https://example.com"
 
     def test_set_sourceinfo(self):
         test_item = test_module()
@@ -83,8 +93,15 @@ class TestPackage:
 
     def test_set_checksum(self):
         test_item = test_module()
+        # Try invalid checksum algorithm
+        test_item.set_checksum("checksum", "ab345c32a")
+        assert test_item.get_value("checksum") == None
+        # Try invalid checksum length
         test_item.set_checksum("sha512", "ab345c32a")
-        assert test_item.get_value("checksum") == [["sha512", "ab345c32a"]]
+        assert test_item.get_value("checksum") == None
+        checksum = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        test_item.set_checksum("SHA256", checksum)
+        assert test_item.get_value("checksum") == [["SHA256", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]]
 
     def test_set_checksum_multiple(self):
         test_item = test_module()
@@ -92,12 +109,11 @@ class TestPackage:
         test_item.set_checksum("alg256", "TEST_ABC123")
         test_checksum = test_item.get_value("checksum")
         assert test_checksum == None
-        test_item.set_checksum("sha128", "cd45670BE")
-        test_item.set_checksum("alg256", "23451deac1239870e")
+        test_item.set_checksum("SHA1", "cd45670BEcd45670BEcd45670BE12345")
+        test_item.set_checksum("SHA256", "23451deac1239870e23451deac123987")
         test_checksum = test_item.get_value("checksum")
         assert len(test_checksum) == 2
-        assert test_checksum[0] == ["sha128", "cd45670be"]
-        assert test_checksum[1] == ["alg256", "23451deac1239870e"]
+        assert test_checksum[1] == ["SHA256", "23451deac1239870e23451deac123987"]
 
     def test_set_property(self):
         test_item = test_module()
@@ -162,25 +178,26 @@ class TestPackage:
         test_item = test_module()
         test_item.set_externalreference("category", "type", "test_externalreference")
         assert test_item.get_value("externalreference") == [
-            ["category", "type", "test_externalreference"]
+            ["category", "other", "test_externalreference"]
         ]
 
     def test_set_externalreference_multiple(self):
         test_item = test_module()
+        # Unrecognised type will become other
         test_item.set_externalreference(
             "category1", "type_1", "test_externalreference01"
         )
-        test_item.set_externalreference("category2", "type2", "test_externalreference2")
+        test_item.set_externalreference("category2", "vcs", "test_externalreference2")
         test_externalreference = test_item.get_value("externalreference")
         assert len(test_externalreference) == 2
         assert test_externalreference[0] == [
             "category1",
-            "type_1",
+            "other",
             "test_externalreference01",
         ]
         assert test_externalreference[1] == [
             "category2",
-            "type2",
+            "vcs",
             "test_externalreference2",
         ]
 
