@@ -46,6 +46,21 @@ class TestPackage:
         test_item.set_downloadlocation("test_downloadlocation")
         assert test_item.get_value("downloadlocation") == "test_downloadlocation"
 
+    def test_set_downloadlocation_accepts_vcs_compound_scheme(self):
+        test_item = test_module()
+        url = "git+https://github.com/psf/requests.git@v2.32.3"
+        test_item.set_downloadlocation(url)
+        assert test_item.get_value("downloadlocation") == url
+
+    def test_set_homepage_accepts_mixed_case_hostname_and_long_tld(self):
+        test_item = test_module()
+        mixed_case = "https://Python-Markdown.github.io/"
+        long_tld = "https://reuse.software/"
+        test_item.set_homepage(mixed_case)
+        assert test_item.get_value("homepage") == mixed_case
+        test_item.set_homepage(long_tld)
+        assert test_item.get_value("homepage") == long_tld
+
     def test_set_filename(self):
         test_item = test_module()
         test_item.set_filename("test_filename")
@@ -107,7 +122,41 @@ class TestPackage:
     def test_set_licenseinfoinfiles(self):
         test_item = test_module()
         test_item.set_licenseinfoinfiles("test_licenseinfoinfiles")
-        assert test_item.get_value("licenseinfoinfiles") == "test_licenseinfoinfiles"
+        assert test_item.get_value("licenseinfoinfiles") == ["test_licenseinfoinfiles"]
+
+    def test_set_licenseinfoinfiles_multiple(self):
+        test_item = test_module()
+        test_item.set_licenseinfoinfiles("Apache-2.0")
+        test_item.set_licenseinfoinfiles("BSD-2-Clause")
+        assert test_item.get_value("licenseinfoinfiles") == [
+            "Apache-2.0",
+            "BSD-2-Clause",
+        ]
+
+    def test_set_cpe_preserves_part_update_and_trailing_fields(self):
+        test_item = test_module()
+        test_item.set_cpe("cpe:2.3:o:debian:debian_linux:12.0:*:*:*:*:*:*:*")
+        assert (
+            test_item.get_cpe()
+            == "cpe:2.3:o:debian:debian_linux:12.0:*:*:*:*:*:*:*"
+        )
+
+        test_item = test_module()
+        test_item.set_cpe("cpe:2.3:a:openbsd:openssh:9.3:p2:*:*:*:*:*:*")
+        assert (
+            test_item.get_cpe()
+            == "cpe:2.3:a:openbsd:openssh:9.3:p2:*:*:*:*:*:*"
+        )
+
+        for part in ("*", "-"):
+            test_item = test_module()
+            cpe = f"cpe:2.3:{part}:vendor:product:1.0:*:*:*:*:*:*:*"
+            test_item.set_cpe(cpe)
+            assert test_item.get_cpe() == cpe
+
+        test_item = test_module()
+        test_item.set_cpe("cpe:2.3:a:vendor:product:1.0")
+        assert test_item.get_cpe() == "cpe:2.3:a:vendor:product:1.0:*:*:*:*:*:*:*"
 
     def test_set_externalreference(self):
         test_item = test_module()

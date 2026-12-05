@@ -1064,6 +1064,8 @@ class CycloneDXParser:
         cyclonedx_version = self.schema.replace("}", "").split("/")[-1]
         cyclonedx_document.set_version(cyclonedx_version)
         cyclonedx_document.set_type("cyclonedx")
+        cyclonedx_document.set_value("uuid",self.root.get("serialNumber"))
+        cyclonedx_document.set_value("bom_version",self.root.get("version"))
         component_name = None
         bom_ref = None
 
@@ -1216,9 +1218,16 @@ class CycloneDXParser:
         for dependency in self.root.findall(self.schema + "dependencies"):
             for depends in dependency.findall(self.schema + "dependency"):
                 source = depends.attrib["ref"]
+                if source not in self.id:
+                    continue
                 source_id = self.id[source]
                 for depend in depends.findall(self.schema + "dependency"):
-                    # Get ids
+                    # CycloneDX dependencies may reference services as well as
+                    # components. Services are not currently represented in
+                    # self.id, so omit those relationships rather than failing
+                    # the complete SBOM parse.
+                    if depend.attrib["ref"] not in self.id:
+                        continue
                     target_id = self.id[depend.attrib["ref"]]
                     cyclonedx_relationship.initialise()
                     cyclonedx_relationship.set_relationship(

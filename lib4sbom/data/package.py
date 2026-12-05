@@ -24,18 +24,13 @@ class SBOMPackage:
 
     def _url_valid(self, url):
         url_pattern = (
-            "(http:\\/\\/www\\.|https:\\/\\/www\\.|http:\\/\\/|https:\\/\\/|ssh:\\/\\/|git:\\/\\/|svn:\\/\\/|sftp:"
-            "\\/\\/|ftp:\\/\\/)?[a-z0-9]+([\\-\\.]{1}[a-z0-9]+){0,100}\\.[a-z]{2,5}(:[0-9]{1,5})?(\\/.*)?"
+            "(?:(?:(?:git|svn)\\+)?(?:http|https|ssh|git|svn|sftp|ftp)://)?"
+            "[a-z0-9]+([\\-\\.]{1}[a-z0-9]+){0,100}\\.[a-z]{2,}(:[0-9]{1,5})?(\\/.*)?"
         )
         # Simple check to catch multiple URLs
         if " " in url:
             return False
-        check_url = re.match(url_pattern, url)
-        if check_url is None:
-            # No match
-            return False
-        # Check URL is fully matched
-        return check_url.group(0) == url
+        return re.fullmatch(url_pattern, url, re.IGNORECASE) is not None
 
     def initialise(self):
         self.package = {}
@@ -171,12 +166,10 @@ class SBOMPackage:
         license_id = self.license.find_license(license_info)
         # Only include if valid license
         if license_id != "UNKNOWN":
-            if "licenseinfoinfile" in self.package:
+            if "licenseinfoinfiles" in self.package:
                 self.package["licenseinfoinfiles"].append(license_info)
             else:
                 self.package["licenseinfoinfiles"] = [license_info]
-
-        self.package["licenseinfoinfiles"] = license_info
 
     def set_attribution(self, value):
         # Allow multiple entries
@@ -233,22 +226,23 @@ class SBOMPackage:
             "rfc-9116",
             "other",
         ]
-        # Allow multiple entries
-        if category in [
-            "SECURITY",
-            "PACKAGE-MANAGER",
-            "PACKAGE_MANAGER",
-        ] and ref_type in ["cpe22Type", "cpe23Type", "purl"]:
-            reference_entry = [category, ref_type.strip(), locator]
-        else:
-            # Validate type CycloneDX has many more reference types
-            if ref_type.lower() not in valid_categories:
-                ref_type = "other"
-            reference_entry = [category, ref_type.lower().strip(), locator]
-        if "externalreference" in self.package:
-            self.package["externalreference"].append(reference_entry)
-        else:
-            self.package["externalreference"] = [reference_entry]
+        if len(locator) > 0:
+            # Allow multiple entries
+            if category in [
+                "SECURITY",
+                "PACKAGE-MANAGER",
+                "PACKAGE_MANAGER",
+            ] and ref_type in ["cpe22Type", "cpe23Type", "purl"]:
+                reference_entry = [category, ref_type.strip(), locator]
+            else:
+                # Validate type CycloneDX has many more reference types
+                if ref_type.lower() not in valid_categories:
+                    ref_type = "other"
+                reference_entry = [category, ref_type.lower().strip(), locator]
+            if "externalreference" in self.package:
+                self.package["externalreference"].append(reference_entry)
+            else:
+                self.package["externalreference"] = [reference_entry]
 
     def _escape(self, str):
         escaped = ""
@@ -293,7 +287,8 @@ class SBOMPackage:
             self.set_externalreference("SECURITY", cpetype, new_vector)
 
     def set_purl(self, purl_value):
-        self.set_externalreference("PACKAGE_MANAGER", "purl", purl_value)
+        if len(purl_value) > 0:
+            self.set_externalreference("PACKAGE_MANAGER", "purl", purl_value)
 
     def set_copyrighttext(self, text):
         if len(text) > 0:
