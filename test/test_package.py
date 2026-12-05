@@ -107,7 +107,16 @@ class TestPackage:
     def test_set_licenseinfoinfiles(self):
         test_item = test_module()
         test_item.set_licenseinfoinfiles("test_licenseinfoinfiles")
-        assert test_item.get_value("licenseinfoinfiles") == "test_licenseinfoinfiles"
+        assert test_item.get_value("licenseinfoinfiles") == ["test_licenseinfoinfiles"]
+
+    def test_set_licenseinfoinfiles_multiple(self):
+        test_item = test_module()
+        test_item.set_licenseinfoinfiles("Apache-2.0")
+        test_item.set_licenseinfoinfiles("BSD-2-Clause")
+        assert test_item.get_value("licenseinfoinfiles") == [
+            "Apache-2.0",
+            "BSD-2-Clause",
+        ]
 
     def test_set_cpe_preserves_part_update_and_trailing_fields(self):
         test_item = test_module()
