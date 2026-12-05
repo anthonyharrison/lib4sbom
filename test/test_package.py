@@ -46,6 +46,21 @@ class TestPackage:
         test_item.set_downloadlocation("test_downloadlocation")
         assert test_item.get_value("downloadlocation") == "test_downloadlocation"
 
+    def test_set_downloadlocation_accepts_vcs_compound_scheme(self):
+        test_item = test_module()
+        url = "git+https://github.com/psf/requests.git@v2.32.3"
+        test_item.set_downloadlocation(url)
+        assert test_item.get_value("downloadlocation") == url
+
+    def test_set_homepage_accepts_mixed_case_hostname_and_long_tld(self):
+        test_item = test_module()
+        mixed_case = "https://Python-Markdown.github.io/"
+        long_tld = "https://reuse.software/"
+        test_item.set_homepage(mixed_case)
+        assert test_item.get_value("homepage") == mixed_case
+        test_item.set_homepage(long_tld)
+        assert test_item.get_value("homepage") == long_tld
+
     def test_set_filename(self):
         test_item = test_module()
         test_item.set_filename("test_filename")
