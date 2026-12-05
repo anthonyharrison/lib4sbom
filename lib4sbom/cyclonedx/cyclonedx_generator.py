@@ -700,7 +700,7 @@ class CycloneDXGenerator:
                         component["purl"] = ref_value
                     else:
                         fixed_purl = purl_validator.fix()
-                        if len (fixed_purl) > 0:
+                        if len(fixed_purl) > 0:
                             component["purl"] = fixed_purl
                         # Add comment
                         property_entry = dict()

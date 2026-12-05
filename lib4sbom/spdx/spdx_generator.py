@@ -603,7 +603,9 @@ class SPDXGenerator:
                             ref_value = purl_validator.fix()
                     if len(ref_value) > 0:
                         reference_data = dict()
-                        reference_data["referenceCategory"] = reference[0].replace("_", "-")
+                        reference_data["referenceCategory"] = reference[0].replace(
+                            "_", "-"
+                        )
                         reference_data["referenceType"] = reference[1]
                         reference_data["referenceLocator"] = ref_value
                         if "externalRefs" in component:
