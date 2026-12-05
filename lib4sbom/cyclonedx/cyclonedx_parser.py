@@ -1064,6 +1064,8 @@ class CycloneDXParser:
         cyclonedx_version = self.schema.replace("}", "").split("/")[-1]
         cyclonedx_document.set_version(cyclonedx_version)
         cyclonedx_document.set_type("cyclonedx")
+        cyclonedx_document.set_value("uuid",self.root.get("serialNumber"))
+        cyclonedx_document.set_value("bom_version",self.root.get("version"))
         component_name = None
         bom_ref = None
 

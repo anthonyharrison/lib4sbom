@@ -162,7 +162,7 @@ class SPDXParser:
 
         i = 0
         while i < len(lines):
-            line = lines[i]
+            line = lines[i].strip()
             extracted_data = ""
             # Check for the opening tag of text entry which can be multi-line
             if "<text>" in line and "</text>" in line:
@@ -302,7 +302,8 @@ class SPDXParser:
                     else:
                         packages[package_tuple] = spdx_package.get_package()
                     version = DEFAULT_VERSION
-                package = line_elements[1].strip().rstrip("\n")
+                # Need to handle packages that may include : in name
+                package = line.split("PackageName:", 1)[1].strip().rstrip("\n")
                 # Reset all variables
                 spdx_package.initialise()
                 spdx_package.set_name(package)

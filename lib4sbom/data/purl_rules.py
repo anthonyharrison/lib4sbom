@@ -1,3 +1,5 @@
+# This file has been auto-generated - DO NOT EDIT
+
 # Copyright (C) 2026 Anthony Harrison
 # SPDX-License-Identifier: Apache-2.0
 
@@ -20,7 +22,19 @@ RULES = {
         "subpath": "O",
         "qualifiers": ["arch", "distro"],
     },
+    "brew": {
+        "namespace": "O",
+        "version": "O",
+        "subpath": "O",
+        "qualifiers": ["repository_url"],
+    },
     "cargo": {"namespace": "P", "version": "O", "subpath": "O", "qualifiers": []},
+    "chrome-extension": {
+        "namespace": "P",
+        "version": "O",
+        "subpath": "O",
+        "qualifiers": [],
+    },
     "cocoapods": {"namespace": "P", "version": "O", "subpath": "O", "qualifiers": []},
     "composer": {"namespace": "R", "version": "O", "subpath": "O", "qualifiers": []},
     "conan": {
@@ -36,10 +50,17 @@ RULES = {
         "qualifiers": ["build", "channel", "subdir", "type"],
     },
     "cpan": {
-        "namespace": "R",
+        "namespace": "O",
         "version": "O",
         "subpath": "O",
-        "qualifiers": ["repository_url", "download_url", "vcs_url", "ext"],
+        "qualifiers": [
+            "author",
+            "distpath",
+            "repository_url",
+            "download_url",
+            "vcs_url",
+            "ext",
+        ],
     },
     "cran": {"namespace": "P", "version": "O", "subpath": "O", "qualifiers": []},
     "deb": {"namespace": "R", "version": "O", "subpath": "O", "qualifiers": ["arch"]},
@@ -56,6 +77,7 @@ RULES = {
         "subpath": "O",
         "qualifiers": ["download_url", "checksum"],
     },
+    "git": {"namespace": "R", "version": "O", "subpath": "O", "qualifiers": []},
     "github": {"namespace": "R", "version": "O", "subpath": "O", "qualifiers": []},
     "golang": {"namespace": "R", "version": "O", "subpath": "O", "qualifiers": []},
     "hackage": {"namespace": "P", "version": "O", "subpath": "O", "qualifiers": []},
@@ -122,6 +144,12 @@ RULES = {
         ],
     },
     "swift": {"namespace": "R", "version": "O", "subpath": "O", "qualifiers": []},
+    "vcpkg": {
+        "namespace": "P",
+        "version": "O",
+        "subpath": "O",
+        "qualifiers": ["port_version", "repository_revision", "triplet", "vcs_url"],
+    },
     "vscode-extension": {
         "namespace": "R",
         "version": "O",

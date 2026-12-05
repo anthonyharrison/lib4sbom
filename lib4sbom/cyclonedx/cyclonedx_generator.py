@@ -614,6 +614,9 @@ class CycloneDXGenerator:
                     license_url = self.license.get_license_url(license["id"])
                     if license_url is not None:
                         license["url"] = license_url
+                    license_name = self.license.get_license_name(license["id"])
+                    if len(license_name) > 0:
+                        license["name"] = license_name
                     if self._cyclonedx_16():
                         license["acknowledgement"] = acknowledgement
                     item = dict()
@@ -697,7 +700,8 @@ class CycloneDXGenerator:
                         component["purl"] = ref_value
                     else:
                         fixed_purl = purl_validator.fix()
-                        component["purl"] = fixed_purl
+                        if len (fixed_purl) > 0:
+                            component["purl"] = fixed_purl
                         # Add comment
                         property_entry = dict()
                         property_entry["name"] = "PURL Comments"
