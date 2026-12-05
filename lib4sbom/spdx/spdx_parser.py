@@ -162,7 +162,7 @@ class SPDXParser:
 
         i = 0
         while i < len(lines):
-            line = lines[i]
+            line = lines[i].strip()
             extracted_data = ""
             # Check for the opening tag of text entry which can be multi-line
             if "<text>" in line and "</text>" in line:
