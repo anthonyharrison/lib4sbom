@@ -548,7 +548,7 @@ class SPDXGenerator:
         if files_analysed:
             # Only if files have been analysed
             if "licenseinfoinfiles" in package_info:
-                for info in package_info["licenseinfoinfile"]:
+                for info in package_info["licenseinfoinfiles"]:
                     if "licenseInfoInFiles" in component:
                         component["licenseInfoInFiles"].append(self.license_ident(info))
                     else:
