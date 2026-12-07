@@ -555,19 +555,13 @@ class CycloneDXParser:
                             self.licences.append(self.spdx_licenses.get_license())
                 if len(license_data) > 1:
                     license_expression = self._license_conjunction(license_data)
-                    if license_expression is not None:
-                        acknowledgements = {
-                            license_info.get("acknowledgement")
-                            for license_info in license_data
-                            if license_info.get("acknowledgement") is not None
-                        }
-                        acknowledgement = (
-                            acknowledgements.pop()
-                            if len(acknowledgements) == 1
-                            else None
-                        )
+                    acknowledgements = {
+                        license_info.get("acknowledgement")
+                        for license_info in license_data
+                    }
+                    if license_expression is not None and len(acknowledgements) == 1:
                         self.cyclonedx_package.set_license_expression(
-                            license_expression, acknowledgement
+                            license_expression, acknowledgements.pop()
                         )
                     else:
                         self.cyclonedx_package.set_licenselist(license_data)

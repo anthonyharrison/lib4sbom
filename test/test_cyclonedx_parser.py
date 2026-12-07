@@ -106,6 +106,59 @@ class TestCycloneDX_parser:
         assert "licenselist" in package
         assert len(package["licenselist"]) == 2
 
+    def test_parse_cyclonedx_multiple_licenses_uniform_acknowledgement(self):
+        test_parser = test_module()
+        sbom_string = json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.6",
+                "components": [
+                    {
+                        "type": "library",
+                        "name": "concluded-license",
+                        "version": "1.0",
+                        "licenses": [
+                            {"license": {"id": "MIT", "acknowledgement": "concluded"}},
+                            {
+                                "license": {
+                                    "id": "Apache-2.0",
+                                    "acknowledgement": "concluded",
+                                }
+                            },
+                        ],
+                    }
+                ],
+            }
+        )
+        result = test_parser.parse(sbom_string)
+        package = next(iter(result["packages"].values()))
+        assert package["licenseconcluded"] == "MIT AND Apache-2.0"
+        assert "licensedeclared" not in package
+
+    def test_parse_cyclonedx_multiple_licenses_mixed_acknowledgements_keep_list(self):
+        test_parser = test_module()
+        licenses = [
+            {"license": {"id": "MIT", "acknowledgement": "concluded"}},
+            {"license": {"id": "Apache-2.0", "acknowledgement": "declared"}},
+        ]
+        sbom_string = json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.6",
+                "components": [
+                    {
+                        "type": "library",
+                        "name": "mixed-license",
+                        "version": "1.0",
+                        "licenses": licenses,
+                    }
+                ],
+            }
+        )
+        result = test_parser.parse(sbom_string)
+        package = next(iter(result["packages"].values()))
+        assert package["licenselist"] == [license["license"] for license in licenses]
+
     def test_parse_cyclonedx_multiple_affects_json(self):
         # A vulnerability with multiple affects entries records every affected
         # component (issue #99)
