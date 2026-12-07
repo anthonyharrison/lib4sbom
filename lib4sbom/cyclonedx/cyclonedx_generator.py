@@ -920,7 +920,7 @@ class CycloneDXGenerator:
                 ]:
                     property_entry = dict()
                     property_entry["name"] = key
-                    property_entry["value"] = value
+                    property_entry["value"] = str(value)
                     if "properties" in vulnerability:
                         vulnerability["properties"].append(property_entry)
                     else:

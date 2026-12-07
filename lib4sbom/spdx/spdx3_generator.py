@@ -617,7 +617,7 @@ class SPDX3Generator:
                 property_data = {}
                 property_data["type"] = "extension_CdxPropertyEntry"
                 property_data["extension_cdxPropName"] = prop[0]
-                property_data["extension_cdxPropValue"] = prop[1]
+                property_data["extension_cdxPropValue"] = str(prop[1])
                 extension.append(property_data)
             component["extension"] = [
                 {
