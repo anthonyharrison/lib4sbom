@@ -151,5 +151,66 @@ class TestCycloneDXGenerator:
         }
         generator.generateComponent("1-example", "library", package)
         xml = "\n".join(generator.getBOM())
-        assert "<expression>MIT AND Apache-2.0</expression>" in xml
+        assert '<expression acknowledgement="concluded">MIT AND Apache-2.0</expression>' in xml
         assert '<id>"MIT AND Apache-2.0"</id>' not in xml
+
+    def test_generate_json_license_list_entries_are_license_objects(self):
+        generator = test_module()
+        component_data = {
+            "type": "application",
+            "supplier": None,
+            "version": None,
+            "bom-ref": None,
+            "timestamp": "2026-01-01T00:00:00Z",
+            "creator": None,
+            "lifecycle": None,
+            "distribution": None,
+        }
+        generator.generateDocumentHeader("testapp", component_data)
+        license_entries = [
+            {"id": "MIT", "acknowledgement": "concluded"},
+            {"id": "Apache-2.0", "acknowledgement": "declared"},
+        ]
+        package = {
+            "name": "example",
+            "version": "1.0",
+            "type": "library",
+            "licenselist": license_entries,
+        }
+        generator.generateComponent("1-example", "library", package)
+        licenses = generator.getBOM()["components"][0]["licenses"]
+        assert licenses == [{"license": entry} for entry in license_entries]
+
+    def test_generate_xml_license_list_preserves_acknowledgements(self):
+        generator = test_module(cyclonedx_format="xml")
+        generator.generateXMLDocumentHeader("testapp")
+        package = {
+            "name": "example",
+            "version": "1.0",
+            "type": "library",
+            "licenselist": [
+                {"id": "MIT", "acknowledgement": "concluded"},
+                {"id": "Apache-2.0", "acknowledgement": "declared"},
+            ],
+        }
+        generator.generateComponent("1-example", "library", package)
+        xml = "\n".join(generator.getBOM())
+        assert '<license acknowledgement="concluded">' in xml
+        assert "<id>MIT</id>" in xml
+        assert '<license acknowledgement="declared">' in xml
+        assert "<id>Apache-2.0</id>" in xml
+        assert '<id>"MIT"</id>' not in xml
+
+    def test_generate_xml_declared_license(self):
+        generator = test_module(cyclonedx_format="xml")
+        generator.generateXMLDocumentHeader("testapp")
+        package = {
+            "name": "example",
+            "version": "1.0",
+            "type": "library",
+            "licensedeclared": "MIT",
+        }
+        generator.generateComponent("1-example", "library", package)
+        xml = "\n".join(generator.getBOM())
+        assert '<license acknowledgement="declared">' in xml
+        assert "<id>MIT</id>" in xml

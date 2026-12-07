@@ -6,6 +6,7 @@ import json
 import os
 import uuid
 from datetime import datetime
+from xml.sax.saxutils import escape, quoteattr
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -254,7 +255,7 @@ class CycloneDXGenerator:
             urn = uuid
         project_id = self.PROJECT_ID
         self.store("<?xml version='1.0' encoding='UTF-8'?>")
-        self.store("<bom xmlns='http://cyclonedx.org/schema/bom/1.4'")
+        self.store(f"<bom xmlns='http://cyclonedx.org/schema/bom/{self.cyclonedx_version}'")
         self.store(f'serialNumber="{urn}"')
         self.store('version="1">')
         self.store("<metadata>")
@@ -587,7 +588,10 @@ class CycloneDXGenerator:
             # Multiple licenses declared for component
             licenses = []
             for license in package["licenselist"]:
-                licenses.append(license)
+                if "license" in license or "expression" in license:
+                    licenses.append(license)
+                else:
+                    licenses.append({"license": license})
             component["licenses"] = licenses
         elif "licenseconcluded" in package or "licensedeclared" in package:
             if "licenseconcluded" in package:
@@ -787,6 +791,44 @@ class CycloneDXGenerator:
             component["cryptoProperties"] = self._generate_crypto(package["crypto"])
         self.component.append(component)
 
+    def _generate_xml_license_entry(self, license_entry):
+        if "license" in license_entry:
+            license_entry = license_entry["license"]
+        attributes = ""
+        acknowledgement = license_entry.get("acknowledgement")
+        if self._cyclonedx_16() and acknowledgement in ["concluded", "declared"]:
+            attributes += f" acknowledgement={quoteattr(acknowledgement)}"
+        if license_entry.get("bom-ref") is not None:
+            attributes += f" bom-ref={quoteattr(str(license_entry['bom-ref']))}"
+        if "expression" in license_entry:
+            expression = escape(str(license_entry["expression"]))
+            self.store(f"<expression{attributes}>{expression}</expression>")
+            return
+
+        self.store(f"<license{attributes}>")
+        if "id" in license_entry:
+            license_id = escape(str(license_entry["id"]))
+            self.store(f"<id>{license_id}</id>")
+        elif "name" in license_entry:
+            license_name = escape(str(license_entry["name"]))
+            self.store(f"<name>{license_name}</name>")
+        license_text = license_entry.get("text")
+        if license_text is not None:
+            text_attributes = ""
+            if isinstance(license_text, dict):
+                text_attributes = "".join(
+                    f" {key}={quoteattr(str(value))}"
+                    for key, value in license_text.items()
+                    if key != "content"
+                )
+                license_text = license_text.get("content")
+            if license_text is not None:
+                self.store(f"<text{text_attributes}>{escape(str(license_text))}</text>")
+        if "url" in license_entry:
+            license_url = escape(str(license_entry["url"]))
+            self.store(f"<url>{license_url}</url>")
+        self.store("</license>")
+
     def generateXMLComponent(self, id, type, package):
         self.store(f'<component type="{type}" bom-ref="{id}">')
         name = package["name"]
@@ -798,20 +840,31 @@ class CycloneDXGenerator:
             self.store(
                 f'<cpe>cpe:/a:{package["supplier"].replace(" ", "_")}:{name}:{version}</cpe>'
             )
-        if "licenseconcluded" in package:
-            license_id = self.license.find_license(package["licenseconcluded"])
+        if "licenselist" in package:
+            self.store("<licenses>")
+            for license_entry in package["licenselist"]:
+                self._generate_xml_license_entry(license_entry)
+            self.store("</licenses>")
+        elif "licenseconcluded" in package or "licensedeclared" in package:
+            if "licenseconcluded" in package:
+                license_definition = package["licenseconcluded"]
+                acknowledgement = "concluded"
+            else:
+                license_definition = package["licensedeclared"]
+                acknowledgement = "declared"
+            license_id = self.license.find_license(license_definition)
             # Only include if valid license
-            if license_id not in ["UNKNOWN", "NOASSERTION"]:
+            if license_id not in ["UNKNOWN", "NOASSERTION", "NONE"]:
                 self.store("<licenses>")
                 if self.license.compound_license_expression(license_id):
-                    self.store(f"<expression>{license_id}</expression>")
+                    license_entry = {"expression": license_id}
                 else:
-                    self.store("<license>")
-                    self.store(f'<id>"{license_id}"</id>')
+                    license_entry = {"id": license_id}
                     license_url = self.license.get_license_url(license_id)
                     if license_url is not None:
-                        self.store(f'<url>"{license_url}"</url>')
-                    self.store("</license>")
+                        license_entry["url"] = license_url
+                license_entry["acknowledgement"] = acknowledgement
+                self._generate_xml_license_entry(license_entry)
                 self.store("</licenses>")
         if "externalreference" in package:
             # Potentially multiple entries
