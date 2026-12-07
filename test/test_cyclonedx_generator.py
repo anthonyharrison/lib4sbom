@@ -64,3 +64,30 @@ class TestCycloneDXGenerator:
         assert affects[0]["versions"] == [{"version": "1.0", "status": "affected"}]
         assert affects[1]["ref"] == "component-b"
         assert affects[1]["versions"] == [{"version": None, "status": "affected"}]
+
+    def test_generate_component_property_values_are_strings(self):
+        # CycloneDX requires property values to be strings
+        generator = test_module()
+        component_data = {
+            "type": "application",
+            "supplier": None,
+            "version": None,
+            "bom-ref": None,
+            "timestamp": "2026-01-01T00:00:00Z",
+            "creator": None,
+            "lifecycle": None,
+            "distribution": None,
+        }
+        generator.generateDocumentHeader("testapp", component_data)
+        package = {
+            "name": "example.dll",
+            "version": "1.0",
+            "type": "library",
+            "property": [["filesize", 26088], ["cpu", "x64"]],
+        }
+        generator.generateComponent("1-example.dll", "library", package)
+        properties = generator.getBOM()["components"][0]["properties"]
+        assert properties == [
+            {"name": "filesize", "value": "26088"},
+            {"name": "cpu", "value": "x64"},
+        ]

@@ -235,7 +235,7 @@ class CycloneDXGenerator:
             for p in property:
                 property_entry = dict()
                 property_entry["name"] = p[0]
-                property_entry["value"] = p[1]
+                property_entry["value"] = str(p[1])
                 metadata_property.append(property_entry)
             metadata["properties"] = metadata_property
         metadata["component"] = component
@@ -366,7 +366,7 @@ class CycloneDXGenerator:
                         for property in dataset["property"]:
                             property_entry = dict()
                             property_entry["name"] = property[0]
-                            property_entry["value"] = property[1]
+                            property_entry["value"] = str(property[1])
                             content_property.append(property_entry)
                         content["properties"] = content_property
                     if len(content) > 0:
@@ -504,7 +504,7 @@ class CycloneDXGenerator:
                 for property in modelcard["property"]:
                     property_entry = dict()
                     property_entry["name"] = property[0]
-                    property_entry["value"] = property[1]
+                    property_entry["value"] = str(property[1])
                     if "properties" in ml_properties:
                         ml_properties.append(property_entry)
                     else:
@@ -749,7 +749,7 @@ class CycloneDXGenerator:
             for property in package["property"]:
                 property_entry = dict()
                 property_entry["name"] = property[0]
-                property_entry["value"] = property[1]
+                property_entry["value"] = str(property[1])
                 if "properties" in component:
                     component["properties"].append(property_entry)
                 else:
@@ -984,7 +984,7 @@ class CycloneDXGenerator:
             for property in serv["property"]:
                 property_entry = dict()
                 property_entry["name"] = property[0]
-                property_entry["value"] = property[1]
+                property_entry["value"] = str(property[1])
                 if "properties" in service:
                     service["properties"].append(property_entry)
                 else:
