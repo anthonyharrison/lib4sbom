@@ -154,6 +154,20 @@ class SBOMPackage:
             # Use name if not SPDX license. license is then assumed to be the license text
             self.package["licensename"] = name
 
+    def set_license_expression(self, expression, acknowledgement=None):
+        if acknowledgement == "concluded":
+            self.package["licenseconcluded"] = expression
+            self.package.pop("licensedeclared", None)
+        elif acknowledgement == "declared":
+            self.package["licensedeclared"] = expression
+            self.package.pop("licenseconcluded", None)
+        else:
+            self.package["licenseconcluded"] = expression
+            self.package["licensedeclared"] = expression
+        self.package.pop("licensename", None)
+        self.package.pop("licensetext", None)
+        self.package.pop("licenselist", None)
+
     def set_licenselist(self, list):
         self.package["licenselist"] = list
 

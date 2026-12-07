@@ -369,6 +369,17 @@ class CycloneDXParser:
         if "oid" in d:
             self.crypto.set_oid(d["oid"])
 
+    def _license_conjunction(self, license_data):
+        licenses = []
+        for license_info in license_data:
+            license = license_info.get("expression")
+            if license is None:
+                license = license_info.get("id")
+            if license is None:
+                license = license_info.get("name")
+            licenses.append(license)
+        return self.license_scanner.license_conjunction(licenses)
+
     def process_license(self, license_element):
         license_info = []
         for license in license_element:
@@ -542,8 +553,24 @@ class CycloneDXParser:
                                 "text", licensetext.get("content")
                             )
                             self.licences.append(self.spdx_licenses.get_license())
-                if license_data is not None and len(license_data) > 1:
-                    self.cyclonedx_package.set_licenselist(license_data)
+                if len(license_data) > 1:
+                    license_expression = self._license_conjunction(license_data)
+                    if license_expression is not None:
+                        acknowledgements = {
+                            license_info.get("acknowledgement")
+                            for license_info in license_data
+                            if license_info.get("acknowledgement") is not None
+                        }
+                        acknowledgement = (
+                            acknowledgements.pop()
+                            if len(acknowledgements) == 1
+                            else None
+                        )
+                        self.cyclonedx_package.set_license_expression(
+                            license_expression, acknowledgement
+                        )
+                    else:
+                        self.cyclonedx_package.set_licenselist(license_data)
             # acknowledgement = None
             # multi_license_data = None
             # if "licenses" in d and len(d["licenses"]) > 0:
@@ -1134,18 +1161,26 @@ class CycloneDXParser:
         for hashes in component.findall(self.schema + "hashes"):
             for hash in hashes.findall(self.schema + "hash"):
                 self.cyclonedx_package.set_checksum(str(hash.attrib["alg"]), hash.text)
+        license_ids = []
         for licenses in component.findall(self.schema + "licenses"):
+            license_id = self._xml_component(licenses, "expression")
+            if license_id != "":
+                license_ids.append(license_id)
             for license in licenses.findall(self.schema + "license"):
                 # Multiple ways of defining license data
-                license_id = self._xml_component(licenses, "expression")
+                license_id = self._xml_component(license, "id")
                 if license_id == "":
-                    license_id = self._xml_component(license, "id")
-                    if license_id == "":
-                        license_id = self._xml_component(license, "name")
+                    license_id = self._xml_component(license, "name")
                 if license_id != "":
-                    # Assume License concluded is same as license declared
-                    self.cyclonedx_package.set_licenseconcluded(license_id)
-                    self.cyclonedx_package.set_licensedeclared(license_id)
+                    license_ids.append(license_id)
+        if len(license_ids) > 1:
+            license_expression = self.license_scanner.license_conjunction(license_ids)
+            if license_expression is not None:
+                license_ids = [license_expression]
+        for license_id in license_ids:
+            # Assume License concluded is same as license declared
+            self.cyclonedx_package.set_licenseconcluded(license_id)
+            self.cyclonedx_package.set_licensedeclared(license_id)
         copyright = self._xml_component(component, "copyright")
         if copyright != "":
             self.cyclonedx_package.set_copyrighttext(copyright)

@@ -599,12 +599,12 @@ class CycloneDXGenerator:
             license_id = self.license.find_license(license_definition)
             if license_id not in ["UNKNOWN", "NOASSERTION", "NONE"] and (
                 self.license.valid_spdx_license(license_id)
-                or self.license.license_expression(license_id)
+                or self.license.compound_license_expression(license_id)
             ):
                 # A valid SPDX license
                 license = dict()
                 # SPDX license expression handled separately to single license
-                if self.license.license_expression(license_id):
+                if self.license.compound_license_expression(license_id):
                     license["expression"] = license_id
                     if self._cyclonedx_16():
                         license["acknowledgement"] = acknowledgement
@@ -803,12 +803,15 @@ class CycloneDXGenerator:
             # Only include if valid license
             if license_id not in ["UNKNOWN", "NOASSERTION"]:
                 self.store("<licenses>")
-                self.store("<license>")
-                self.store(f'<id>"{license_id}"</id>')
-                license_url = self.license.get_license_url(license_id)
-                if license_url is not None:
-                    self.store(f'<url>"{license_url}"</url>')
-                self.store("</license>")
+                if self.license.compound_license_expression(license_id):
+                    self.store(f"<expression>{license_id}</expression>")
+                else:
+                    self.store("<license>")
+                    self.store(f'<id>"{license_id}"</id>')
+                    license_url = self.license.get_license_url(license_id)
+                    if license_url is not None:
+                        self.store(f'<url>"{license_url}"</url>')
+                    self.store("</license>")
                 self.store("</licenses>")
         if "externalreference" in package:
             # Potentially multiple entries

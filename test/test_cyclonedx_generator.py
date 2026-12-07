@@ -91,3 +91,65 @@ class TestCycloneDXGenerator:
             {"name": "filesize", "value": "26088"},
             {"name": "cpu", "value": "x64"},
         ]
+
+    def test_generate_json_license_expression(self):
+        generator = test_module()
+        component_data = {
+            "type": "application",
+            "supplier": None,
+            "version": None,
+            "bom-ref": None,
+            "timestamp": "2026-01-01T00:00:00Z",
+            "creator": None,
+            "lifecycle": None,
+            "distribution": None,
+        }
+        generator.generateDocumentHeader("testapp", component_data)
+        package = {
+            "name": "example",
+            "version": "1.0",
+            "type": "library",
+            "licenseconcluded": "MIT AND Apache-2.0",
+        }
+        generator.generateComponent("1-example", "library", package)
+        licenses = generator.getBOM()["components"][0]["licenses"]
+        assert licenses[0]["expression"] == "MIT AND Apache-2.0"
+        assert "license" not in licenses[0]
+
+    def test_generate_json_license_exception_expression(self):
+        generator = test_module()
+        component_data = {
+            "type": "application",
+            "supplier": None,
+            "version": None,
+            "bom-ref": None,
+            "timestamp": "2026-01-01T00:00:00Z",
+            "creator": None,
+            "lifecycle": None,
+            "distribution": None,
+        }
+        generator.generateDocumentHeader("testapp", component_data)
+        package = {
+            "name": "example",
+            "version": "1.0",
+            "type": "library",
+            "licenseconcluded": "Apache-2.0 WITH LLVM-exception",
+        }
+        generator.generateComponent("1-example", "library", package)
+        licenses = generator.getBOM()["components"][0]["licenses"]
+        assert licenses[0]["expression"] == "Apache-2.0 WITH LLVM-exception"
+        assert "license" not in licenses[0]
+
+    def test_generate_xml_license_expression(self):
+        generator = test_module(cyclonedx_format="xml")
+        generator.generateXMLDocumentHeader("testapp")
+        package = {
+            "name": "example",
+            "version": "1.0",
+            "type": "library",
+            "licenseconcluded": "MIT AND Apache-2.0",
+        }
+        generator.generateComponent("1-example", "library", package)
+        xml = "\n".join(generator.getBOM())
+        assert "<expression>MIT AND Apache-2.0</expression>" in xml
+        assert '<id>"MIT AND Apache-2.0"</id>' not in xml
