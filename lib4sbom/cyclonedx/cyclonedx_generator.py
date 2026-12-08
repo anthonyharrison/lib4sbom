@@ -588,10 +588,16 @@ class CycloneDXGenerator:
             # Multiple licenses declared for component
             licenses = []
             for license in package["licenselist"]:
-                if "license" in license or "expression" in license:
-                    licenses.append(license)
+                if "license" in license:
+                    license_entry = dict(license)
+                    license_entry["license"] = self._license_entry_for_spec(
+                        license["license"]
+                    )
+                    licenses.append(license_entry)
+                elif "expression" in license:
+                    licenses.append(self._license_entry_for_spec(license))
                 else:
-                    licenses.append({"license": license})
+                    licenses.append({"license": self._license_entry_for_spec(license)})
             component["licenses"] = licenses
         elif "licenseconcluded" in package or "licensedeclared" in package:
             if "licenseconcluded" in package:
@@ -791,6 +797,14 @@ class CycloneDXGenerator:
             component["cryptoProperties"] = self._generate_crypto(package["crypto"])
         self.component.append(component)
 
+    def _license_entry_for_spec(self, license_entry):
+        license_entry = dict(license_entry)
+        if not self._cyclonedx_15():
+            license_entry.pop("bom-ref", None)
+        if not self._cyclonedx_16():
+            license_entry.pop("acknowledgement", None)
+        return license_entry
+
     def _generate_xml_license_entry(self, license_entry):
         if "license" in license_entry:
             license_entry = license_entry["license"]
@@ -798,7 +812,7 @@ class CycloneDXGenerator:
         acknowledgement = license_entry.get("acknowledgement")
         if self._cyclonedx_16() and acknowledgement in ["concluded", "declared"]:
             attributes += f" acknowledgement={quoteattr(acknowledgement)}"
-        if license_entry.get("bom-ref") is not None:
+        if self._cyclonedx_15() and license_entry.get("bom-ref") is not None:
             attributes += f" bom-ref={quoteattr(str(license_entry['bom-ref']))}"
         if "expression" in license_entry:
             expression = escape(str(license_entry["expression"]))

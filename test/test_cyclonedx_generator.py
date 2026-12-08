@@ -214,3 +214,51 @@ class TestCycloneDXGenerator:
         xml = "\n".join(generator.getBOM())
         assert '<license acknowledgement="declared">' in xml
         assert "<id>MIT</id>" in xml
+
+    def test_generate_json_license_list_omits_unsupported_version_metadata(self):
+        license_entries = [
+            {"id": "MIT", "acknowledgement": "concluded", "bom-ref": "license-mit"}
+        ]
+        package = {
+            "name": "example",
+            "version": "1.0",
+            "type": "library",
+            "licenselist": license_entries,
+        }
+
+        generator = test_module()
+        generator.spec_version("1.4")
+        generator.generateComponent("1-example", "library", package)
+        license = generator.getBOM()["components"][0]["licenses"][0]["license"]
+        assert license == {"id": "MIT"}
+
+        generator = test_module()
+        generator.spec_version("1.5")
+        generator.generateComponent("1-example", "library", package)
+        license = generator.getBOM()["components"][0]["licenses"][0]["license"]
+        assert license == {"id": "MIT", "bom-ref": "license-mit"}
+
+    def test_generate_xml_license_list_omits_unsupported_version_metadata(self):
+        package = {
+            "name": "example",
+            "version": "1.0",
+            "type": "library",
+            "licenselist": [
+                {"id": "MIT", "acknowledgement": "concluded", "bom-ref": "license-mit"}
+            ],
+        }
+
+        generator = test_module(cyclonedx_format="xml")
+        generator.spec_version("1.4")
+        generator.generateComponent("1-example", "library", package)
+        xml = "\n".join(generator.getBOM())
+        assert "<license>" in xml
+        assert "acknowledgement=" not in xml
+        assert "bom-ref=\"license-mit\"" not in xml
+
+        generator = test_module(cyclonedx_format="xml")
+        generator.spec_version("1.5")
+        generator.generateComponent("1-example", "library", package)
+        xml = "\n".join(generator.getBOM())
+        assert '<license bom-ref="license-mit">' in xml
+        assert "acknowledgement=" not in xml
