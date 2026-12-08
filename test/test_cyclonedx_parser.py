@@ -40,11 +40,182 @@ class TestCycloneDX_parser:
                 multi_license = result["packages"][(name, version)]
                 break
         assert multi_license is not None, "Did not find expected package multi-license"
-        assert "licenselist" in multi_license
-        license_list = multi_license["licenselist"]
-        assert len(license_list) == 2
-        assert license_list[0]["id"] == "MIT"
-        assert license_list[1]["id"] == "Apache-2.0"
+        assert "licenselist" not in multi_license
+        assert multi_license["licenseconcluded"] == "MIT AND Apache-2.0"
+        assert multi_license["licensedeclared"] == "MIT AND Apache-2.0"
+
+    def test_parse_cyclonedx_multiple_licenses_xml(self):
+        test_parser = test_module()
+        sbom_string = """<?xml version="1.0" encoding="UTF-8"?>
+<bom xmlns="http://cyclonedx.org/schema/bom/1.5" version="1">
+  <components>
+    <component type="library">
+      <name>multi-license</name>
+      <version>1.0</version>
+      <licenses>
+        <license><id>MIT</id></license>
+        <license><id>Apache-2.0</id></license>
+      </licenses>
+    </component>
+  </components>
+</bom>"""
+        result = test_parser.parse(sbom_string)
+        package = next(iter(result["packages"].values()))
+        assert package["licenseconcluded"] == "MIT AND Apache-2.0"
+        assert package["licensedeclared"] == "MIT AND Apache-2.0"
+
+    def test_parse_cyclonedx_xml_license_expression(self):
+        test_parser = test_module()
+        expression = "EPL-2.0 OR GPL-2.0 WITH Classpath-exception-2.0"
+        sbom_string = f"""<?xml version="1.0" encoding="UTF-8"?>
+<bom xmlns="http://cyclonedx.org/schema/bom/1.5" version="1">
+  <components>
+    <component type="library">
+      <name>expression-license</name>
+      <version>1.0</version>
+      <licenses><expression>{expression}</expression></licenses>
+    </component>
+  </components>
+</bom>"""
+        result = test_parser.parse(sbom_string)
+        package = next(iter(result["packages"].values()))
+        assert package["licenseconcluded"] == expression
+        assert package["licensedeclared"] == expression
+
+    def test_parse_cyclonedx_invalid_multiple_licenses_keep_license_list(self):
+        test_parser = test_module()
+        sbom_string = json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.6",
+                "components": [
+                    {
+                        "type": "library",
+                        "name": "custom-license",
+                        "version": "1.0",
+                        "licenses": [
+                            {"license": {"id": "MIT"}},
+                            {"license": {"name": "Custom Licence"}},
+                        ],
+                    }
+                ],
+            }
+        )
+        result = test_parser.parse(sbom_string)
+        package = next(iter(result["packages"].values()))
+        assert "licenselist" in package
+        assert len(package["licenselist"]) == 2
+
+    def test_parse_cyclonedx_multiple_licenses_uniform_acknowledgement(self):
+        test_parser = test_module()
+        sbom_string = json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.6",
+                "components": [
+                    {
+                        "type": "library",
+                        "name": "concluded-license",
+                        "version": "1.0",
+                        "licenses": [
+                            {"license": {"id": "MIT", "acknowledgement": "concluded"}},
+                            {
+                                "license": {
+                                    "id": "Apache-2.0",
+                                    "acknowledgement": "concluded",
+                                }
+                            },
+                        ],
+                    }
+                ],
+            }
+        )
+        result = test_parser.parse(sbom_string)
+        package = next(iter(result["packages"].values()))
+        assert package["licenseconcluded"] == "MIT AND Apache-2.0"
+        assert "licensedeclared" not in package
+
+    def test_parse_cyclonedx_multiple_licenses_mixed_acknowledgements_keep_list(self):
+        test_parser = test_module()
+        licenses = [
+            {"license": {"id": "MIT", "acknowledgement": "concluded"}},
+            {"license": {"id": "Apache-2.0", "acknowledgement": "declared"}},
+        ]
+        sbom_string = json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.6",
+                "components": [
+                    {
+                        "type": "library",
+                        "name": "mixed-license",
+                        "version": "1.0",
+                        "licenses": licenses,
+                    }
+                ],
+            }
+        )
+        result = test_parser.parse(sbom_string)
+        package = next(iter(result["packages"].values()))
+        assert package["licenselist"] == [license["license"] for license in licenses]
+
+    def test_parse_cyclonedx_xml_multiple_licenses_uniform_acknowledgement(self):
+        test_parser = test_module()
+        sbom_string = """<bom xmlns="http://cyclonedx.org/schema/bom/1.6" version="1">
+  <components>
+    <component type="library">
+      <name>concluded-license</name>
+      <version>1.0</version>
+      <licenses>
+        <license acknowledgement="concluded"><id>MIT</id></license>
+        <license acknowledgement="concluded"><id>Apache-2.0</id></license>
+      </licenses>
+    </component>
+  </components>
+</bom>"""
+        result = test_parser.parse(sbom_string)
+        package = next(iter(result["packages"].values()))
+        assert package["licenseconcluded"] == "MIT AND Apache-2.0"
+        assert "licensedeclared" not in package
+
+    def test_parse_cyclonedx_xml_multiple_licenses_mixed_acknowledgements_keep_list(self):
+        test_parser = test_module()
+        sbom_string = """<bom xmlns="http://cyclonedx.org/schema/bom/1.6" version="1">
+  <components>
+    <component type="library">
+      <name>mixed-license</name>
+      <version>1.0</version>
+      <licenses>
+        <license acknowledgement="concluded"><id>MIT</id></license>
+        <license acknowledgement="declared"><id>Apache-2.0</id></license>
+      </licenses>
+    </component>
+  </components>
+</bom>"""
+        result = test_parser.parse(sbom_string)
+        package = next(iter(result["packages"].values()))
+        assert package["licenselist"] == [
+            {"id": "MIT", "acknowledgement": "concluded"},
+            {"id": "Apache-2.0", "acknowledgement": "declared"},
+        ]
+
+    def test_parse_cyclonedx_xml_expression_acknowledgement(self):
+        test_parser = test_module()
+        sbom_string = """<bom xmlns="http://cyclonedx.org/schema/bom/1.6" version="1">
+  <components>
+    <component type="library">
+      <name>expression-license</name>
+      <version>1.0</version>
+      <licenses>
+        <expression acknowledgement="declared">MIT OR Apache-2.0</expression>
+      </licenses>
+    </component>
+  </components>
+</bom>"""
+        result = test_parser.parse(sbom_string)
+        package = next(iter(result["packages"].values()))
+        assert package["licensedeclared"] == "MIT OR Apache-2.0"
+        assert "licenseconcluded" not in package
 
     def test_parse_cyclonedx_multiple_affects_json(self):
         # A vulnerability with multiple affects entries records every affected

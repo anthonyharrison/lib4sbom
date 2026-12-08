@@ -77,6 +77,40 @@ class TestLicenseScanner:
         assert result == expected_result
 
     @pytest.mark.parametrize(
+        "expression, expected_result",
+        (
+            ("MIT", False),
+            ("GPL-2.0-or-later", False),
+            ("Apache-1.0+", True),
+            ("Apache-2.0 WITH LLVM-exception", True),
+            ("MIT AND Apache-2.0", True),
+        ),
+    )
+    def test_compound_license_expression(self, expression, expected_result):
+        tm = test_module()
+        result = tm.compound_license_expression(expression)
+        assert result == expected_result
+
+    @pytest.mark.parametrize(
+        "licenses, expected_result",
+        (
+            (["MIT", "Apache-2.0"], "MIT AND Apache-2.0"),
+            (
+                ["MIT OR Apache-2.0", "BSD-3-Clause"],
+                "(MIT OR Apache-2.0) AND BSD-3-Clause",
+            ),
+            (["MIT", "MIT", "Apache-2.0"], "MIT AND Apache-2.0"),
+            (["mit", "MIT"], "MIT"),
+            (["NotALicense", "MIT"], None),
+            (["MIT"], None),
+        ),
+    )
+    def test_license_conjunction(self, licenses, expected_result):
+        tm = test_module()
+        result = tm.license_conjunction(licenses)
+        assert result == expected_result
+
+    @pytest.mark.parametrize(
         "exception, expected_result",
         (
             ("", False),

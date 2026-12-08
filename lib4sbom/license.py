@@ -238,6 +238,50 @@ class LicenseScanner:
         # Determine if license expression contains multiple elements
         return len(self._expression_split(expression)) > 1
 
+    def compound_license_expression(self, expression):
+        # License exceptions, boolean expressions, and non-enumerated or-later
+        # operators cannot use a bare SPDX license id.
+        return (
+            self.license_expression(expression)
+            or self.license_exception(expression)
+            or (self.orlater(expression) and not self.valid_spdx_license(expression))
+        )
+
+    def license_conjunction(self, licenses):
+        # Combine multiple license identifiers into a valid SPDX AND expression.
+        # Compound terms are parenthesised so their original precedence is preserved.
+        license_terms = []
+        license_count = 0
+        for license in licenses:
+            if license is None:
+                continue
+            license = str(license).strip()
+            if len(license) == 0:
+                continue
+            license = self.find_license(license)
+            if license in ["NOASSERTION", "NONE", self.DEFAULT_LICENSE]:
+                return None
+            license_count += 1
+            if license not in license_terms:
+                license_terms.append(license)
+        if len(license_terms) < 2:
+            if license_count > 1 and len(license_terms) == 1:
+                return license_terms[0]
+            return None
+
+        expression = " AND ".join(
+            (
+                f"({license})"
+                if self.license_expression(license) or self.license_exception(license)
+                else license
+            )
+            for license in license_terms
+        )
+        valid_expression = self.find_license(expression)
+        if valid_expression in ["NOASSERTION", "NONE", self.DEFAULT_LICENSE]:
+            return None
+        return valid_expression
+
     def _update_exception(self, license):
         return license.replace(" with ", " WITH ").replace(" With ", " WITH ")
 

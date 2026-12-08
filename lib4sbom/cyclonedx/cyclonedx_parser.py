@@ -369,6 +369,17 @@ class CycloneDXParser:
         if "oid" in d:
             self.crypto.set_oid(d["oid"])
 
+    def _license_conjunction(self, license_data):
+        licenses = []
+        for license_info in license_data:
+            license = license_info.get("expression")
+            if license is None:
+                license = license_info.get("id")
+            if license is None:
+                license = license_info.get("name")
+            licenses.append(license)
+        return self.license_scanner.license_conjunction(licenses)
+
     def process_license(self, license_element):
         license_info = []
         for license in license_element:
@@ -542,8 +553,18 @@ class CycloneDXParser:
                                 "text", licensetext.get("content")
                             )
                             self.licences.append(self.spdx_licenses.get_license())
-                if license_data is not None and len(license_data) > 1:
-                    self.cyclonedx_package.set_licenselist(license_data)
+                if len(license_data) > 1:
+                    license_expression = self._license_conjunction(license_data)
+                    acknowledgements = {
+                        license_info.get("acknowledgement")
+                        for license_info in license_data
+                    }
+                    if license_expression is not None and len(acknowledgements) == 1:
+                        self.cyclonedx_package.set_license_expression(
+                            license_expression, acknowledgements.pop()
+                        )
+                    else:
+                        self.cyclonedx_package.set_licenselist(license_data)
             # acknowledgement = None
             # multi_license_data = None
             # if "licenses" in d and len(d["licenses"]) > 0:
@@ -1101,6 +1122,31 @@ class CycloneDXParser:
             return data.text.strip()
         return ""
 
+    def _xml_license_entry(self, license_element):
+        license_info = {}
+        license_id = self._xml_component(license_element, "id")
+        license_name = self._xml_component(license_element, "name")
+        if license_id != "":
+            license_info["id"] = license_id
+        elif license_name != "":
+            license_info["name"] = license_name
+
+        text_element = license_element.find(self.schema + "text")
+        if text_element is not None:
+            license_text = dict(text_element.attrib)
+            license_text["content"] = text_element.text or ""
+            license_info["text"] = license_text
+        license_url = self._xml_component(license_element, "url")
+        if license_url != "":
+            license_info["url"] = license_url
+        acknowledgement = license_element.get("acknowledgement")
+        if acknowledgement is not None:
+            license_info["acknowledgement"] = acknowledgement
+        bom_ref = license_element.get("bom-ref")
+        if bom_ref is not None:
+            license_info["bom-ref"] = bom_ref
+        return license_info
+
     def _parse_component_xml(self, component):
         self.cyclonedx_package.initialise()
         self.component_id = self.component_id + 1
@@ -1134,15 +1180,53 @@ class CycloneDXParser:
         for hashes in component.findall(self.schema + "hashes"):
             for hash in hashes.findall(self.schema + "hash"):
                 self.cyclonedx_package.set_checksum(str(hash.attrib["alg"]), hash.text)
+        license_entries = []
+        license_ids = []
         for licenses in component.findall(self.schema + "licenses"):
+            expression_element = licenses.find(self.schema + "expression")
+            expression = self._xml_component(licenses, "expression")
+            if expression != "":
+                expression_info = {"expression": expression}
+                acknowledgement = expression_element.get("acknowledgement")
+                if acknowledgement is not None:
+                    expression_info["acknowledgement"] = acknowledgement
+                bom_ref = expression_element.get("bom-ref")
+                if bom_ref is not None:
+                    expression_info["bom-ref"] = bom_ref
+                license_entries.append(expression_info)
+                license_ids.append(expression)
             for license in licenses.findall(self.schema + "license"):
-                # Multiple ways of defining license data
-                license_id = self._xml_component(licenses, "expression")
-                if license_id == "":
-                    license_id = self._xml_component(license, "id")
-                    if license_id == "":
-                        license_id = self._xml_component(license, "name")
-                if license_id != "":
+                license_info = self._xml_license_entry(license)
+                license_id = license_info.get("id", license_info.get("name"))
+                if license_id is not None:
+                    license_entries.append(license_info)
+                    license_ids.append(license_id)
+        if len(license_entries) > 1:
+            license_expression = self.license_scanner.license_conjunction(license_ids)
+            acknowledgements = {
+                license_entry.get("acknowledgement")
+                for license_entry in license_entries
+            }
+            if license_expression is not None and len(acknowledgements) == 1:
+                self.cyclonedx_package.set_license_expression(
+                    license_expression, acknowledgements.pop()
+                )
+            else:
+                self.cyclonedx_package.set_licenselist(license_entries)
+        elif len(license_entries) == 1:
+            license_entry = license_entries[0]
+            acknowledgement = license_entry.get("acknowledgement")
+            if "expression" in license_entry:
+                self.cyclonedx_package.set_license_expression(
+                    license_entry["expression"], acknowledgement
+                )
+            else:
+                license_id = license_entry.get("id", license_entry.get("name"))
+                if acknowledgement == "concluded":
+                    self.cyclonedx_package.set_licenseconcluded(license_id)
+                elif acknowledgement == "declared":
+                    self.cyclonedx_package.set_licensedeclared(license_id)
+                else:
                     # Assume License concluded is same as license declared
                     self.cyclonedx_package.set_licenseconcluded(license_id)
                     self.cyclonedx_package.set_licensedeclared(license_id)
