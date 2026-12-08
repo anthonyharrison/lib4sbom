@@ -239,8 +239,13 @@ class LicenseScanner:
         return len(self._expression_split(expression)) > 1
 
     def compound_license_expression(self, expression):
-        # License exceptions and boolean expressions cannot use a bare SPDX license id.
-        return self.license_expression(expression) or self.license_exception(expression)
+        # License exceptions, boolean expressions, and non-enumerated or-later
+        # operators cannot use a bare SPDX license id.
+        return (
+            self.license_expression(expression)
+            or self.license_exception(expression)
+            or (self.orlater(expression) and not self.valid_spdx_license(expression))
+        )
 
     def license_conjunction(self, licenses):
         # Combine multiple license identifiers into a valid SPDX AND expression.

@@ -140,6 +140,30 @@ class TestCycloneDXGenerator:
         assert licenses[0]["expression"] == "Apache-2.0 WITH LLVM-exception"
         assert "license" not in licenses[0]
 
+    def test_generate_json_or_later_license_expression(self):
+        generator = test_module()
+        component_data = {
+            "type": "application",
+            "supplier": None,
+            "version": None,
+            "bom-ref": None,
+            "timestamp": "2026-01-01T00:00:00Z",
+            "creator": None,
+            "lifecycle": None,
+            "distribution": None,
+        }
+        generator.generateDocumentHeader("testapp", component_data)
+        package = {
+            "name": "example",
+            "version": "1.0",
+            "type": "library",
+            "licenseconcluded": "Apache-1.0+",
+        }
+        generator.generateComponent("1-example", "library", package)
+        licenses = generator.getBOM()["components"][0]["licenses"]
+        assert licenses[0]["expression"] == "Apache-1.0+"
+        assert "license" not in licenses[0]
+
     def test_generate_xml_license_expression(self):
         generator = test_module(cyclonedx_format="xml")
         generator.generateXMLDocumentHeader("testapp")
