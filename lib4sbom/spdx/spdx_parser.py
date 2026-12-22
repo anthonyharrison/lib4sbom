@@ -125,10 +125,11 @@ class SPDXParser:
             "Deployed": "operations",
             "Runtime": "discovery",
         }
-        if comment.startswith("SBOM Type: "):
-            sbomtype = comment.split(" ")[2]
-            return sbomtype_to_lifecycle[sbomtype]
-        return None
+        sbomtype = re.match(r"SBOM Type: (\w+)", comment)
+        if sbomtype is None:
+            return None
+        # The comment is free text so the type may not be a known one
+        return sbomtype_to_lifecycle.get(sbomtype.group(1).capitalize())
 
     def _validate_license(self, license_id):
         # correct licence ids
@@ -236,7 +237,7 @@ class SPDXParser:
                 comment = extracted_data
                 lifecycle = self.get_lifecycle(comment)
                 if lifecycle is not None:
-                    spdx_document.set_value("lifcycle", lifecycle)
+                    spdx_document.set_value("lifecycle", lifecycle)
             if line_elements[0] == "FileName":
                 # Is this a new file?
                 if file is not None and file not in files:

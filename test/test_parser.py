@@ -188,6 +188,59 @@ class TestParser:
             "org.apache.logging.log4j:log4j-api",
         ]
 
+    @pytest.mark.parametrize(
+        "comment, lifecycle",
+        [
+            ("SBOM Type: Build - Software version 1.0.0", "build"),
+            ("SBOM Type: Build\nSoftware version: 1.0.0", "build"),
+            ("SBOM Type: Source, from the repository", "pre-build"),
+            ("SBOM Type: runtime", "discovery"),
+            ("SBOM Type: Other", None),
+            ("SBOM Type: ", None),
+        ],
+    )
+    def test_parse_spdx_sbom_type_comment(self, comment, lifecycle):
+        json_sbom = json.dumps(
+            {
+                "SPDXID": "SPDXRef-DOCUMENT",
+                "spdxVersion": "SPDX-2.3",
+                "dataLicense": "CC0-1.0",
+                "name": "test",
+                "documentNamespace": "https://spdx.org/spdxdocs/test-1.0",
+                "creationInfo": {
+                    "created": "2026-01-01T00:00:00Z",
+                    "creators": ["Tool: test-1.0"],
+                    "comment": comment,
+                },
+                "packages": [
+                    {
+                        "SPDXID": "SPDXRef-Package-pyyaml",
+                        "name": "pyyaml",
+                        "versionInfo": "6.0.1",
+                    }
+                ],
+            }
+        )
+        tag_sbom = f"""SPDXVersion: SPDX-2.3
+DataLicense: CC0-1.0
+SPDXID: SPDXRef-DOCUMENT
+DocumentName: test
+DocumentNamespace: https://spdx.org/spdxdocs/test-1.0
+Creator: Tool: test-1.0
+Created: 2026-01-01T00:00:00Z
+CreatorComment: <text>{comment}</text>
+
+PackageName: pyyaml
+SPDXID: SPDXRef-Package-pyyaml
+PackageVersion: 6.0.1
+"""
+        for sbom_string in (json_sbom, tag_sbom):
+            sbom_parser = SBOMParser()
+            sbom_parser.parse_string(sbom_string)
+            assert sbom_parser.get_type() == "spdx"
+            assert [p["name"] for p in sbom_parser.get_packages()] == ["pyyaml"]
+            assert sbom_parser.get_document().get("lifecycle") == lifecycle
+
     def test_get_files(self):
         assert True
 
