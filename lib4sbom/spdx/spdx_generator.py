@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import os
+import re
 import uuid
 from datetime import datetime
 
@@ -271,9 +272,14 @@ class SPDXGenerator:
             if self.license.license_expression(license):
                 # Convert expression to use SPDX license id for user defined license as ncessary
                 for lic in self.license_info:
-                    if lic.get("name") is None or lic.get("id") is None:
+                    if not lic["name"]:
                         continue
-                    license = license.replace(lic["name"], lic["id"])
+                    # Only replace complete names as the name may also be part of a license id
+                    license = re.sub(
+                        rf"(?<![\w.+-]){re.escape(lic['name'])}(?![\w.+-])",
+                        lambda _: lic["id"],
+                        license,
+                    )
             return license
 
     def get_user_licence_ident(self, licence):
@@ -733,16 +739,29 @@ class SPDXGenerator:
             self.generateJSONFileDetails(file, id, file_info, parent_id, relationship)
 
     def addLicenseDetails(self, user_licenses):
+        # Packages may refer to a license by its id so any id which has been provided must be kept
+        user_ids = {
+            self._create_user_defined_licence_id(license["id"])
+            for license in user_licenses
+            if license.get("id")
+        }
         for license in user_licenses:
+            if license.get("id"):
+                license_id = self._create_user_defined_licence_id(license["id"])
+            else:
+                # Generate an id which isn't already in use
+                while self.license_ref() in user_ids:
+                    self.license_id = self.license_id + 1
+                license_id = self.license_ref()
+                self.license_id = self.license_id + 1
             self.license_info.append(
                 {
-                    "id": self.license_ref(),
+                    "id": license_id,
                     "name": license.get("name", ""),
                     "text": license.get("text", ""),
                     "comment": license.get("comment", ""),
                 }
             )
-            self.license_id = self.license_id + 1
 
     def generateLicenseDetails(self):
         for license_info in self.license_info:
