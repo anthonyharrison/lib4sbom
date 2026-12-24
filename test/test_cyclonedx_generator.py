@@ -1,4 +1,10 @@
+import json
+
+import pytest
+
 from lib4sbom.cyclonedx.cyclonedx_generator import CycloneDXGenerator as test_module
+from lib4sbom.cyclonedx.cyclonedx_parser import CycloneDXParser
+from lib4sbom.data.vulnerability import Vulnerability
 
 
 class TestCycloneDXGenerator:
@@ -64,6 +70,86 @@ class TestCycloneDXGenerator:
         assert affects[0]["versions"] == [{"version": "1.0", "status": "affected"}]
         assert affects[1]["ref"] == "component-b"
         assert affects[1]["versions"] == [{"version": None, "status": "affected"}]
+
+    def _generate_versions(self, vulnerability):
+        # Return the versions of each affects entry of a generated vulnerability
+        generator = test_module()
+        component_data = {
+            "type": "application",
+            "supplier": None,
+            "version": None,
+            "bom-ref": None,
+            "timestamp": "2026-01-01T00:00:00Z",
+            "creator": None,
+            "lifecycle": None,
+            "distribution": None,
+        }
+        generator.generateDocumentHeader("testapp", component_data)
+        generator.generate_vulnerability_data([vulnerability])
+        affects = generator.getBOM()["vulnerabilities"][0]["affects"]
+        return [entry.get("versions") for entry in affects]
+
+    def test_generate_vulnerability_data_affects_range_and_status(self):
+        # A parsed version range and the status of each version are preserved
+        # (issue #125)
+        sbom_string = json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.6",
+                "vulnerabilities": [
+                    {
+                        "id": "CVE-2026-0001",
+                        "analysis": {"state": "exploitable"},
+                        "affects": [
+                            {
+                                "ref": "component-a",
+                                "versions": [
+                                    {"range": "vers:pypi/<1.0.1", "status": "affected"},
+                                    {"version": "1.0.1", "status": "unaffected"},
+                                    {"version": "1.0.2", "status": "unknown"},
+                                ],
+                            },
+                        ],
+                    }
+                ],
+            }
+        )
+        vulnerability = CycloneDXParser().parse(sbom_string)["vulnerabilities"][0]
+        assert self._generate_versions(vulnerability) == [
+            [{"range": "vers:pypi/<1.0.1", "status": "affected"}],
+            [{"version": "1.0.1", "status": "unaffected"}],
+            [{"version": "1.0.2", "status": "unknown"}],
+        ]
+
+    @pytest.mark.parametrize(
+        "state, expected",
+        [
+            ("exploitable", [{"range": "vers:pypi/<2", "status": "affected"}]),
+            ("not_affected", [{"range": "vers:pypi/<2", "status": "unaffected"}]),
+            ("in_triage", None),
+        ],
+    )
+    def test_generate_vulnerability_data_affects_range_without_status(
+        self, state, expected
+    ):
+        # Without its own status, a range follows the state of the analysis. The
+        # PURL of the vulnerability does not need a version.
+        vulnerability = Vulnerability(validation="cyclonedx")
+        vulnerability.set_id("CVE-2026-0001")
+        vulnerability.set_status(state)
+        vulnerability.set_value("purl", "pkg:pypi/example")
+        vulnerability.set_affects("component-a", version_range="vers:pypi/<2")
+        assert self._generate_versions(vulnerability.get_vulnerability()) == [expected]
+
+    def test_generate_vulnerability_data_affects_status_in_triage(self):
+        # The status of a version is kept when the analysis is not finished
+        vulnerability = Vulnerability(validation="cyclonedx")
+        vulnerability.set_id("CVE-2026-0001")
+        vulnerability.set_status("in_triage")
+        vulnerability.set_affects("component-a", "1.0", status="affected")
+        assert self._generate_versions(vulnerability.get_vulnerability()) == [
+            [{"version": "1.0", "status": "affected"}]
+        ]
 
     def test_generate_component_property_values_are_strings(self):
         # CycloneDX requires property values to be strings

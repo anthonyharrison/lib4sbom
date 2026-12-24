@@ -144,6 +144,43 @@ class TestCycloneDX_parser:
             {"ref": "component-a", "version": "1.5"}
         ]
 
+    def test_parse_cyclonedx_affects_range_and_status_json(self):
+        # A version object has either a version or a range, and may have its
+        # own status (issue #125)
+        sbom_string = json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.6",
+                "vulnerabilities": [
+                    {
+                        "id": "CVE-2026-0001",
+                        "affects": [
+                            {
+                                "ref": "component-a",
+                                "versions": [
+                                    {"range": "vers:pypi/<1.0.1", "status": "affected"},
+                                    {"version": "1.0.1", "status": "unaffected"},
+                                    {"range": "vers:pypi/>=2.0"},
+                                ],
+                            },
+                        ],
+                    }
+                ],
+            }
+        )
+        test_parser = test_module()
+        result = test_parser.parse(sbom_string)
+        assert result["vulnerabilities"][0]["affects"] == [
+            {
+                "ref": "component-a",
+                "version": None,
+                "range": "vers:pypi/<1.0.1",
+                "status": "affected",
+            },
+            {"ref": "component-a", "version": "1.0.1", "status": "unaffected"},
+            {"ref": "component-a", "version": None, "range": "vers:pypi/>=2.0"},
+        ]
+
     def test_parse_cyclonedx_affects_no_ref_json(self):
         # ref is optional in the specification, an affects entry without a ref
         # is skipped and does not inherit the ref of a previous entry
