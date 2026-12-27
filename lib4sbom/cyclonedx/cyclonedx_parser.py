@@ -776,6 +776,9 @@ class CycloneDXParser:
                         if "purl" in data["metadata"]["component"]:
                             purl = data["metadata"]["component"]["purl"]
                             cyclonedx_document.set_value("metadata_purl", purl)
+                        if "description" in data["metadata"]["component"]:
+                            description = data["metadata"]["component"]["description"]
+                            cyclonedx_document.set_value("description", description)
                     if "properties" in data["metadata"]:
                         cyclonedx_document.set_value(
                             "property", data["metadata"]["properties"]
@@ -869,17 +872,16 @@ class CycloneDXParser:
                                     continue
                                 if "versions" in affect:
                                     versions = affect["versions"]
-                                    if isinstance(versions, list):
-                                        # Specification defines a list of version objects
-                                        for version_data in versions:
-                                            vuln_info.set_affects(
-                                                affect["ref"],
-                                                version_data.get("version"),
-                                            )
-                                    else:
+                                    if not isinstance(versions, list):
                                         # Historic format with a single version
+                                        versions = [versions]
+                                    # Each object has a version or a version range
+                                    for version_data in versions:
                                         vuln_info.set_affects(
-                                            affect["ref"], versions.get("version")
+                                            affect["ref"],
+                                            version_data.get("version"),
+                                            version_range=version_data.get("range"),
+                                            status=version_data.get("status"),
                                         )
                                 else:
                                     vuln_info.set_affects(affect["ref"])

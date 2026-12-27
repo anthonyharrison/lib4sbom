@@ -9,7 +9,7 @@ import yaml
 
 
 class SPDXValidator:
-    SPDX_VERSIONS = ["2.3", "2.2"]
+    SPDX_VERSIONS = ["3.0", "2.3", "2.2"]
 
     def __init__(self, spdx_version=None, debug=False):
         self.debug = debug

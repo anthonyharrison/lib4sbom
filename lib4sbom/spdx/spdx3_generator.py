@@ -52,6 +52,7 @@ class SPDX3Generator:
         self.spdx_version = self.SPDX_VERSION
         self.license_info = []
         self.license_id = 1
+        self.generate_license = {}
 
     def getBOM(self):
         return self.doc
@@ -320,14 +321,20 @@ class SPDX3Generator:
                             component_details[key]
                         )
                         licence_url = self.license.get_license_url(licence_id)
-                        licence_type = "simplelicensing_LicenseExpression"
-                        licence_type_data = {
-                            "simplelicensing_licenseExpression": component_details[key],
-                            "simplelicensing_licenseListVersion": self.license_list_id,
-                        }
+                        if licence_url is not None:
+                            licence_type = "simplelicensing_LicenseExpression"
+                            licence_type_data = {
+                                "simplelicensing_licenseExpression": component_details[key],
+                                "simplelicensing_licenseListVersion": self.license_list_id,
+                            }
+                        else:
+                            # User defined licence detected
+                            user_license_url = self.generate_license[licence_id]
                 if licence_url is not None:
                     licence_ref = self.create_type(licence_type, licence_type_data)
                     license_details["to"] = [licence_ref]
+                elif user_license_url is not None:
+                    license_details["to"] = [user_license_url]
                 else:
                     license_details["to"] = [
                         "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/NoAssertionLicense"
@@ -676,11 +683,11 @@ class SPDX3Generator:
         self.create_file(component)
 
     def generateJSONLicenseDetails(self, id, name, license_text, comment):
-        self.create_type(
+        return self.create_type(
             "expandedlicensing_CustomLicense",
             {
                 "simplelicensing_licenseText": license_text,
-                "name": id,
+                "name": name,
                 "comment": comment,
             },
         )
@@ -708,12 +715,14 @@ class SPDX3Generator:
 
     def generateLicenseDetails(self):
         for license_info in self.license_info:
-            self.generateJSONLicenseDetails(
+            id = self.generateJSONLicenseDetails(
                 license_info.get("id", ""),
                 license_info.get("name", ""),
                 license_info.get("text", ""),
                 license_info.get("comment", ""),
             )
+            if license_info.get("id") is not None:
+                self.generate_license[license_info.get("id")] = id
 
     def generateRelationship(self, from_id, to_id, relationship_type):
         # May need to update id to refer to SPDX document.

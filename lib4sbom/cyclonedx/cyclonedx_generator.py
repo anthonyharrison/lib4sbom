@@ -223,6 +223,8 @@ class CycloneDXGenerator:
             component["supplier"] = supplier
         if component_type["version"] is not None:
             component["version"] = component_type["version"]
+        if component_type.get("description") is not None:
+            component["description"] = component_type["description"]
         if component_type.get("purl") is not None:
             component["purl"] = component_type["purl"]
         if component_type["bom-ref"] is not None:
@@ -882,20 +884,28 @@ class CycloneDXGenerator:
                     affected = {}
                     affected["ref"] = bom_link["ref"]
                     version_info = {}
+                    version_range = bom_link.get("range")
                     component_version = bom_link.get("version")
                     if (
-                        component_version is None
+                        version_range is None
+                        and component_version is None
                         and vuln_info.get_value("purl") is not None
                     ):
                         # Could be a PURL - just extract version of component
                         component_version = vuln_info.get_value("purl").split("@")[1]
-                    if analysis["state"] in ["not_affected", "false_positive"]:
-                        version_info["version"] = component_version
-                        version_info["status"] = "unaffected"
-                    elif analysis["state"] != "in_triage":
-                        version_info["version"] = component_version
-                        version_info["status"] = "affected"
-                    if len(version_info) > 0:
+                    version_status = bom_link.get("status")
+                    if version_status is None:
+                        # Derive status from the analysis of the vulnerability
+                        if analysis["state"] in ["not_affected", "false_positive"]:
+                            version_status = "unaffected"
+                        elif analysis["state"] != "in_triage":
+                            version_status = "affected"
+                    if version_status is not None:
+                        if version_range is not None:
+                            version_info["range"] = version_range
+                        else:
+                            version_info["version"] = component_version
+                        version_info["status"] = version_status
                         affected["versions"] = [version_info]
                     affects.append(affected)
                 vulnerability["affects"] = affects
