@@ -223,6 +223,8 @@ class CycloneDXGenerator:
             component["supplier"] = supplier
         if component_type["version"] is not None:
             component["version"] = component_type["version"]
+        if component_type.get("description") is not None:
+            component["description"] = component_type["description"]
         if component_type.get("purl") is not None:
             component["purl"] = component_type["purl"]
         if component_type["bom-ref"] is not None:

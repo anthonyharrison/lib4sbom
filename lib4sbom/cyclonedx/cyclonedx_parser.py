@@ -776,6 +776,9 @@ class CycloneDXParser:
                         if "purl" in data["metadata"]["component"]:
                             purl = data["metadata"]["component"]["purl"]
                             cyclonedx_document.set_value("metadata_purl", purl)
+                        if "description" in data["metadata"]["component"]:
+                            description = data["metadata"]["component"]["description"]
+                            cyclonedx_document.set_value("description", description)
                     if "properties" in data["metadata"]:
                         cyclonedx_document.set_value(
                             "property", data["metadata"]["properties"]
