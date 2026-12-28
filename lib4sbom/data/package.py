@@ -226,6 +226,8 @@ class SBOMPackage:
             "rfc-9116",
             "other",
         ]
+        # Reference type may be RDF URI e.g. http://spdx.org/rdf/references/cpe23Type
+        ref_type = ref_type.strip().rsplit("/")[-1]
         if len(locator) > 0:
             # Allow multiple entries
             if category in [
