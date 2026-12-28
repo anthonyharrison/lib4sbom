@@ -273,6 +273,7 @@ class SPDX3Generator:
                 license_details["relationshipType"] = license_attributes[key]
                 # Detect if a valid SPDX license. Licence expressions are ignored
                 licence_url = None
+                user_license_url = None
                 if not self.license.license_expression(component_details[key]):
                     if self.license.license_exception(component_details[key]):
                         licence_type = "expandedlicensing_ListedLicense"
@@ -328,8 +329,8 @@ class SPDX3Generator:
                                 "simplelicensing_licenseListVersion": self.license_list_id,
                             }
                         else:
-                            # User defined licence detected
-                            user_license_url = self.generate_license[licence_id]
+                            # May be a user defined licence
+                            user_license_url = self.generate_license.get(licence_id)
                 if licence_url is not None:
                     licence_ref = self.create_type(licence_type, licence_type_data)
                     license_details["to"] = [licence_ref]
@@ -440,6 +441,14 @@ class SPDX3Generator:
             # No validation
             return license
 
+    def get_user_licence_ident(self, name, licence):
+        for lic in self.license_info:
+            # Have we found licence name?
+            if lic["name"] == name:
+                return lic["id"]
+        # Not provided by the user so only use if it is a SPDX license
+        return self.license.find_license(licence)
+
     def _text(file, text_item):
         if text_item not in ["NONE", "NOASSERTION"]:
             if len(text_item) > 0:
@@ -514,15 +523,9 @@ class SPDX3Generator:
         if "licenseconcluded" in package_info:
             if "licensename" in package_info:
                 # User defined license
-                component["licenseConcluded"] = self.license_ref()
-                self.license_info.append(
-                    {
-                        "id": self.license_ref(),
-                        "name": package_info["licensename"],
-                        "text": package_info.get("licensetext", ""),
-                    }
+                component["licenseConcluded"] = self.get_user_licence_ident(
+                    package_info["licensename"], package_info["licenseconcluded"]
                 )
-                self.license_id = self.license_id + 1
             else:
                 component["licenseConcluded"] = self.license_ident(
                     package_info["licenseconcluded"]
@@ -530,15 +533,9 @@ class SPDX3Generator:
         if "licensedeclared" in package_info:
             if "licensename" in package_info:
                 # User defined license
-                component["licenseDeclared"] = self.license_ref()
-                self.license_info.append(
-                    {
-                        "id": self.license_ref(),
-                        "name": package_info["licensename"],
-                        "text": package_info.get("licensetext", ""),
-                    }
+                component["licenseDeclared"] = self.get_user_licence_ident(
+                    package_info["licensename"], package_info["licensedeclared"]
                 )
-                self.license_id = self.license_id + 1
             else:
                 component["licenseDeclared"] = self.license_ident(
                     package_info["licensedeclared"]
@@ -703,10 +700,18 @@ class SPDX3Generator:
         self.generateJSONFileDetails(file, id, file_info, parent_id, relationship)
 
     def addLicenseDetails(self, user_licenses):
+        user_ids = [license.get("id") for license in user_licenses]
         for license in user_licenses:
+            license_id = license.get("id")
+            if not license_id:
+                # Generate an id which isn't already in use
+                while self.license_ref() in user_ids:
+                    self.license_id = self.license_id + 1
+                license_id = self.license_ref()
+                self.license_id = self.license_id + 1
             self.license_info.append(
                 {
-                    "id": license["id"],
+                    "id": license_id,
                     "name": license.get("name", ""),
                     "text": license.get("text", ""),
                     "comment": license.get("comment", ""),
