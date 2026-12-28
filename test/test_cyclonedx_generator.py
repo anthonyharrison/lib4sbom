@@ -177,3 +177,73 @@ class TestCycloneDXGenerator:
             {"name": "filesize", "value": "26088"},
             {"name": "cpu", "value": "x64"},
         ]
+
+    @pytest.mark.parametrize(
+        "serial_number",
+        [
+            "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+            "urn:uuid:00000000-0000-0000-0000-000000000000",
+        ],
+    )
+    def test_generate_document_header_preserves_valid_serial_number(
+        self, serial_number
+    ):
+        component_data = {
+            "type": "application",
+            "supplier": None,
+            "version": None,
+            "bom-ref": None,
+            "timestamp": "2026-01-01T00:00:00Z",
+            "creator": None,
+            "lifecycle": None,
+            "distribution": None,
+        }
+        json_gen = test_module(cyclonedx_format="json")
+        json_gen.generateDocumentHeader("testapp", component_data, uuid=serial_number)
+        assert json_gen.getBOM()["serialNumber"] == serial_number
+
+        xml_gen = test_module(cyclonedx_format="xml")
+        xml_gen.generateDocumentHeader("testapp", component_data, uuid=serial_number)
+        assert f'serialNumber="{serial_number}"' in xml_gen.getBOM()
+
+    @pytest.mark.parametrize(
+        "invalid_serial",
+        [
+            None,
+            "",
+            "not-a-urn",
+            "urn:uuid:",
+            "urn:uuid:not-a-valid-uuid",
+            "urn:uuid:3E671687-395B-41F5-A30F-A58921A69B79",
+            "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79-extra",
+            "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79\n",
+        ],
+    )
+    def test_generate_document_header_replaces_invalid_serial_number(
+        self, invalid_serial
+    ):
+        component_data = {
+            "type": "application",
+            "supplier": None,
+            "version": None,
+            "bom-ref": None,
+            "timestamp": "2026-01-01T00:00:00Z",
+            "creator": None,
+            "lifecycle": None,
+            "distribution": None,
+        }
+        json_gen = test_module(cyclonedx_format="json")
+        json_gen.generateDocumentHeader("testapp", component_data, uuid=invalid_serial)
+        generated_json = json_gen.getBOM()["serialNumber"]
+        assert generated_json != invalid_serial
+        assert test_module.SERIAL_NUMBER_PATTERN.fullmatch(generated_json)
+
+        xml_gen = test_module(cyclonedx_format="xml")
+        xml_gen.generateDocumentHeader("testapp", component_data, uuid=invalid_serial)
+        serial_lines = [
+            line for line in xml_gen.getBOM() if line.startswith('serialNumber="')
+        ]
+        assert len(serial_lines) == 1
+        generated_xml = serial_lines[0].removeprefix('serialNumber="').removesuffix('"')
+        assert generated_xml != invalid_serial
+        assert test_module.SERIAL_NUMBER_PATTERN.fullmatch(generated_xml)
