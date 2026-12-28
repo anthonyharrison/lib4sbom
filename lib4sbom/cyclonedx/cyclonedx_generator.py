@@ -4,6 +4,7 @@
 import base64
 import json
 import os
+import re
 import uuid
 from datetime import datetime
 
@@ -33,6 +34,9 @@ class CycloneDXGenerator:
     PROJECT_ID = "CDXRef-DOCUMENT"
     PACKAGE_PREAMBLE = "CDXRef-Package-"
     LICENSE_PREAMBLE = "LicenseRef-"
+    SERIAL_NUMBER_PATTERN = re.compile(
+        r"^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    )
 
     def __init__(
         self,
@@ -140,10 +144,16 @@ class CycloneDXGenerator:
     def _generate_urn(self):
         return "urn:uuid:" + str(uuid.uuid4())
 
+    def _valid_serial_number(self, serial_number):
+        # CycloneDX serialNumber must match the specification's UUID URN regex
+        return isinstance(serial_number, str) and bool(
+            self.SERIAL_NUMBER_PATTERN.fullmatch(serial_number)
+        )
+
     def generateJSONDocumentHeader(
         self, project_name, component_type, uuid=None, bom_version="1", property=None
     ):
-        if uuid is None or not uuid.startswith("urn:uuid:"):
+        if not self._valid_serial_number(uuid):
             urn = self._generate_urn()
         else:
             urn = uuid
@@ -250,7 +260,7 @@ class CycloneDXGenerator:
         return component["bom-ref"]
 
     def generateXMLDocumentHeader(self, project_name, uuid=None):
-        if uuid is None or not uuid.startswith("urn:uuid:"):
+        if not self._valid_serial_number(uuid):
             urn = self._generate_urn()
         else:
             urn = uuid
