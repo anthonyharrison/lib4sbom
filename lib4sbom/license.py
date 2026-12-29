@@ -323,6 +323,7 @@ class LicenseScanner:
             "copyleft",
             "weakcopyleft",
             "permissive",
+            "publicdomain",
             "unknown",
         )
         # Return most onerous category of license found
