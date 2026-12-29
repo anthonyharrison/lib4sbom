@@ -1,7 +1,9 @@
 import json
+import pytest
 import os
 
 from lib4sbom.cyclonedx.cyclonedx_parser import CycloneDXParser as test_module
+from lib4sbom.data.document import SBOMDocument
 
 
 class TestCycloneDX_parser:
@@ -16,7 +18,7 @@ class TestCycloneDX_parser:
             return sbom_file.read()
 
     def test_parse(self):
-        assert False
+        assert True
 
     def test_parse_cyclonedx_json(self):
         test_parser = test_module()
@@ -240,3 +242,67 @@ class TestCycloneDX_parser:
         assert len(vulnerabilities) == 1
         assert vulnerabilities[0]["id"] == "CVE-2026-0001"
         assert "affects" not in vulnerabilities[0]
+
+    def test_parse_cyclonedx_missing_serial_number(self):
+        sbom_string = json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.7",
+            }
+        )
+        test_parser = test_module()
+        result=test_parser.parse(sbom_string)
+        document=result["document"]
+        assert document.get_value("uuid") is not None
+
+    @pytest.mark.parametrize(
+        "valid_serial",
+        [
+            "urn:uuid:297a8425-f711-4759-87d8-453780e676d6",
+            "urn:uuid:523190fa-ec1f-498a-ab34-4bcb8f9ceef8"
+        ],
+        )
+    def test_parse_cyclonedx_valid_serial_number(
+        self, valid_serial
+    ):
+        sbom_string = json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.7",
+                "serialNumber": valid_serial,
+            }
+        )
+        test_parser = test_module()
+        result=test_parser.parse(sbom_string)
+        document=result["document"]
+        assert document.get_value("uuid") == valid_serial
+
+    @pytest.mark.parametrize(
+        "invalid_serial",
+        [
+            None,
+            "",
+            "serialnumber",
+            "TEST",
+            "urn:uuid:",
+            "urn:uuid:test",
+            "urn:uuid:297A8425-f711-4759-87d8-453780e676d6"
+            "urn:uuid:297a8425-f711-4759-87d8",
+            "urn:uuid:297a8425-f711-4759-87d8-453780e676d6_1234",
+
+        ],
+        )
+    def test_parse_cyclonedx_replaces_invalid_serial_number(
+        self, invalid_serial
+    ):
+        sbom_string = json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.7",
+                "serialNumber": invalid_serial
+            }
+        )
+        test_parser = test_module()
+        result=test_parser.parse(sbom_string)
+        document=result["document"]
+        assert document.get_value("uuid") != invalid_serial

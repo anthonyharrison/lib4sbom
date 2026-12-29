@@ -4,6 +4,7 @@
 import base64
 import json
 import os
+import re
 import uuid
 from datetime import datetime
 
@@ -137,16 +138,18 @@ class CycloneDXGenerator:
                 project_name, component_type, uuid, bom_version, property
             )
 
-    def _generate_urn(self):
+    def _validate_serial_number(self, serial_number):
+        # Ensure serial number conforms with CycloneDX specification
+        URN_UUID_RE = re.compile(r"^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+        if isinstance(serial_number, str) and URN_UUID_RE.fullmatch(serial_number):
+            return serial_number
+        # Create serial number
         return "urn:uuid:" + str(uuid.uuid4())
 
     def generateJSONDocumentHeader(
         self, project_name, component_type, uuid=None, bom_version="1", property=None
     ):
-        if uuid is None or not uuid.startswith("urn:uuid:"):
-            urn = self._generate_urn()
-        else:
-            urn = uuid
+        urn = self._validate_serial_number(uuid)
         project_id = self.PROJECT_ID
         self.doc = {}
         self.doc["$schema"] = (
@@ -250,10 +253,7 @@ class CycloneDXGenerator:
         return component["bom-ref"]
 
     def generateXMLDocumentHeader(self, project_name, uuid=None):
-        if uuid is None or not uuid.startswith("urn:uuid:"):
-            urn = self._generate_urn()
-        else:
-            urn = uuid
+        urn = self._validate_serial_number(uuid)
         project_id = self.PROJECT_ID
         self.store("<?xml version='1.0' encoding='UTF-8'?>")
         self.store("<bom xmlns='http://cyclonedx.org/schema/bom/1.4'")

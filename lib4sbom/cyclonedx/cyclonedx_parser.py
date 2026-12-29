@@ -3,6 +3,7 @@
 
 import json
 import os
+import re
 import uuid
 
 import defusedxml.ElementTree as ET
@@ -674,6 +675,14 @@ class CycloneDXParser:
                 for component in d["components"]:
                     self._cyclondex_component(component)
 
+    def _validate_serial_number(self, serial_number):
+        # Ensure serial number conforms with CycloneDX specification
+        URN_UUID_RE = re.compile(r"^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+        if isinstance(serial_number, str) and URN_UUID_RE.fullmatch(serial_number):
+            return serial_number
+        # Invalid serial number, so create a valid one
+        return "urn:uuid:" + str(uuid.uuid4())
+
     def parse_cyclonedx_json(self, data: dict):
         """parses CycloneDX JSON BOM file extracting package name, version and license"""
         files = {}
@@ -694,7 +703,7 @@ class CycloneDXParser:
                 cyclonedx_document.set_version(self.cyclonedx_version)
                 cyclonedx_document.set_type("cyclonedx")
                 cyclonedx_document.set_value(
-                    "uuid", data.get("serialNumber", "urn:uuid:" + str(uuid.uuid4()))
+                    "uuid", self._validate_serial_number(data.get("serialNumber"))
                 )
                 if "version" in data:
                     cyclonedx_document.set_value("bom_version", data["version"])
@@ -1066,7 +1075,9 @@ class CycloneDXParser:
         cyclonedx_version = self.schema.replace("}", "").split("/")[-1]
         cyclonedx_document.set_version(cyclonedx_version)
         cyclonedx_document.set_type("cyclonedx")
-        cyclonedx_document.set_value("uuid", self.root.get("serialNumber"))
+        cyclonedx_document.set_value(
+            "uuid", self._validate_serial_number(self.root.get("serialNumber"))
+        )
         cyclonedx_document.set_value("bom_version", self.root.get("version"))
         component_name = None
         bom_ref = None
