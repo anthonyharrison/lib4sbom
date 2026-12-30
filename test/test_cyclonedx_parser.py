@@ -25,6 +25,10 @@ class TestCycloneDX_parser:
         sbom_string = self._read_test_file("testapp2.json")
         result = test_parser.parse(sbom_string)
         assert len(result["packages"]) > 0
+        for name, version in result["packages"]:
+            print (name,version)
+            assert version is not None
+            assert isinstance(version, str)
 
     def test_parse_cyclonedx_xml(self):
         test_parser = test_module()

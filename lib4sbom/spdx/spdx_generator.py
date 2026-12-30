@@ -84,8 +84,10 @@ class SPDXGenerator:
 
     def generateTag(self, tag, value):
         if value is not None:
-            if len(value) > 0:
+            if isinstance(value, str) and len(value) > 0:
                 self.show(tag + ": " + value)
+            else:
+                self.show(tag + ": " + str(value))
         elif self.debug:
             print(f"[ERROR] with value for {tag}")
 
@@ -471,7 +473,7 @@ class SPDXGenerator:
         component["name"] = package
         if "version" in package_info:
             version = package_info["version"]
-            component["versionInfo"] = version
+            component["versionInfo"] = str(version)
         elif self.debug:
             print(f"[WARNING] **** version missing for {package}")
         if "type" in package_info:

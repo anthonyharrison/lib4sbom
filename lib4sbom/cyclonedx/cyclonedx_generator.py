@@ -531,7 +531,7 @@ class CycloneDXGenerator:
         component["name"] = name
         if "version" in package:
             version = package["version"]
-            component["version"] = version
+            component["version"] = str(version)
         if "supplier" in package:
             # If email address in supplier, separate from name
             supplier_name, supplier_email = self._process_supplier_info(
@@ -946,7 +946,7 @@ class CycloneDXGenerator:
             service["bom-ref"] = f"Service-{self.service_number}"
         service["name"] = serv["name"]
         if "version" in serv:
-            service["version"] = serv["version"]
+            service["version"] = str(serv["version"])
         if "description" in serv:
             service["description"] = serv["description"]
         if "provider" in serv:
@@ -1106,7 +1106,7 @@ class CycloneDXGenerator:
             if "primitive" in package:
                 protocol_properties["type"] = package["primitive"]
             if "version" in package:
-                protocol_properties["version"] = package["version"]
+                protocol_properties["version"] = str(package["version"])
             if self._cyclonedx_17():
                 if "relatedCryptographicAssets" in package:
                     protocol_properties["relatedCryptographicAssets"] = package[

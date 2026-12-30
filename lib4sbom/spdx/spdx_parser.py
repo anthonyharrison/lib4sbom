@@ -460,7 +460,7 @@ class SPDXParser:
             files[file] = spdx_file.get_file()
         if package is not None:
             # Save package metadata
-            package_tuple = (package, version, spdx_id)
+            package_tuple = (package, str(version), spdx_id)
             if package_tuple in packages:
                 if self.debug:
                     print(f"Duplicate package detected {package} {version}")
@@ -680,7 +680,7 @@ class SPDXParser:
                                     ref_type,
                                     ref_locator,
                                 )
-                        package_tuple = (package, version, id)
+                        package_tuple = (package, str(version), id)
                         if package_tuple in packages:
                             if self.debug:
                                 print(f"Duplicate package detected {package} {version}")
@@ -765,7 +765,7 @@ class SPDXParser:
                 if not version_match:
                     continue
                 version = version_match.group(1)
-                packages[(package, version)] = {"name": package, "version": version}
+                packages[(package, str(version))] = {"name": package, "version": str(version)}
         # self.parsed["document"] = spdx_document
         # self.parsed["files"] = files
         self.parsed["packages"] = packages
@@ -802,7 +802,7 @@ class SPDXParser:
             version = version_match.text
             if version is None:
                 continue
-            packages[(package, version)] = {"name": package, "version": version}
+            packages[(package, str(version))] = {"name": package, "version": str(version)}
         # self.parsed["document"] = spdx_document
         # self.parsed["files"] = files
         self.parsed["packages"] = packages
@@ -1093,7 +1093,7 @@ class SPDXParser:
                                 )
                             )
                 if spdx_package.get_name() is not None:
-                    package_tuple = (name, version, id)
+                    package_tuple = (name, str(version), id)
                     if package_tuple in packages:
                         if self.debug:
                             print(f"Duplicate package detected {name} {version}")

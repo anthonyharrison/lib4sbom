@@ -19,7 +19,7 @@ class SBOMDocument:
         self.document["id"] = id
 
     def set_version(self, version):
-        self.document["version"] = version
+        self.document["version"] = str(version)
 
     def set_type(self, type):
         self.document["type"] = type
@@ -60,7 +60,7 @@ class SBOMDocument:
         self.set_value("metadata_supplier", supplier)
 
     def set_metadata_version(self, version):
-        self.set_value("metadata_version", version)
+        self.set_value("metadata_version", str(version))
 
     def set_value(self, key, value):
         self.document[key] = value

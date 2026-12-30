@@ -259,3 +259,27 @@ class TestCycloneDXGenerator:
             generated_xml = serial_lines[0].removeprefix('serialNumber="').removesuffix('"')
             assert generated_xml != invalid_serial
             assert test_module._validate_serial_number(generated_xml)
+
+    def test_generate_component_version_values_are_strings(self):
+        # CycloneDX requires version values to be strings
+        generator = test_module()
+        component_data = {
+            "type": "application",
+            "supplier": None,
+            "version": None,
+            "bom-ref": None,
+            "timestamp": "2026-01-01T00:00:00Z",
+            "creator": None,
+            "lifecycle": None,
+            "distribution": None,
+        }
+        generator.generateDocumentHeader("testapp", component_data)
+        package = {
+            "name": "example",
+            "version": 1,
+            "type": "library",
+        }
+        generator.generateComponent("1-example.", "library", package)
+        package = generator.getBOM()["components"][0]
+        assert package["version"] == "1"
+        

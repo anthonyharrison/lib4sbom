@@ -473,7 +473,7 @@ class SPDX3Generator:
         component["name"] = package
         if "version" in package_info:
             version = package_info["version"]
-            component["versionInfo"] = version
+            component["versionInfo"] = str(version)
         elif self.debug:
             print(f"[WARNING] **** version missing for {package}")
         if "type" in package_info:

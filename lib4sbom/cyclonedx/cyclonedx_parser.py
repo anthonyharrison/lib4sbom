@@ -442,7 +442,7 @@ class CycloneDXParser:
             package = d["name"]
             self.cyclonedx_package.set_name(package)
             if "version" in d:
-                version = d["version"]
+                version = str(d["version"])
                 self.cyclonedx_package.set_version(version)
             else:
                 if self.debug:
