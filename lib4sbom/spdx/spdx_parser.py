@@ -136,7 +136,7 @@ class SPDXParser:
         return self.license_scanner.find_license_id(license_id)
 
     def _normalise_ref_type(self, ref_type):
-        return ref_type.strip().rsplit('/')[-1]
+        return ref_type.strip().rsplit("/")[-1]
 
     def parse_spdx_tag(self, lines: list[str]):
         """parses SPDX tag value file extracting all SBOM data"""
@@ -765,7 +765,10 @@ class SPDXParser:
                 if not version_match:
                     continue
                 version = version_match.group(1)
-                packages[(package, str(version))] = {"name": package, "version": str(version)}
+                packages[(package, str(version))] = {
+                    "name": package,
+                    "version": str(version),
+                }
         # self.parsed["document"] = spdx_document
         # self.parsed["files"] = files
         self.parsed["packages"] = packages
@@ -802,7 +805,10 @@ class SPDXParser:
             version = version_match.text
             if version is None:
                 continue
-            packages[(package, str(version))] = {"name": package, "version": str(version)}
+            packages[(package, str(version))] = {
+                "name": package,
+                "version": str(version),
+            }
         # self.parsed["document"] = spdx_document
         # self.parsed["files"] = files
         self.parsed["packages"] = packages
@@ -1029,8 +1035,9 @@ class SPDXParser:
                             for ext_ref in element["externalIdentifier"]:
                                 # Could be a list of refs or an entry
                                 if type(ext_ref) is dict:
-                                    ref_type = self._normalise_ref_type(ext_ref.get("externalIdentifierType"))
-
+                                    ref_type = self._normalise_ref_type(
+                                        ext_ref.get("externalIdentifierType")
+                                    )
 
                                     if ref_type is not None:
                                         ref_locator = ext_ref["identifier"]
@@ -1078,7 +1085,7 @@ class SPDXParser:
                             spdx_package.set_licensedeclared(
                                 self._validate_license(
                                     licence_expression[declared_licence]
-                                )                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           
+                                )
                             )
                 if concluded_licence is not None:
                     if "NoAssertionLicense" in concluded_licence:

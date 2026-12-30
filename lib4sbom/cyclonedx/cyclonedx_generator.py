@@ -140,7 +140,9 @@ class CycloneDXGenerator:
 
     def _validate_serial_number(self, serial_number):
         # Ensure serial number conforms with CycloneDX specification
-        URN_UUID_RE = re.compile(r"^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+        URN_UUID_RE = re.compile(
+            r"^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        )
         if isinstance(serial_number, str) and URN_UUID_RE.fullmatch(serial_number):
             return serial_number
         # Create serial number

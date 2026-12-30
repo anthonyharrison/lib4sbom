@@ -325,7 +325,9 @@ class SPDX3Generator:
                         if licence_url is not None:
                             licence_type = "simplelicensing_LicenseExpression"
                             licence_type_data = {
-                                "simplelicensing_licenseExpression": component_details[key],
+                                "simplelicensing_licenseExpression": component_details[
+                                    key
+                                ],
                                 "simplelicensing_licenseListVersion": self.license_list_id,
                             }
                         else:
