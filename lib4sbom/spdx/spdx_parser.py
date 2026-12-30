@@ -827,6 +827,12 @@ class SPDXParser:
         #     self.user_licences,
         # )
 
+    def _create_user_defined_licence_id(self, licence):
+        LICENSE_PREAMBLE = "LicenseRef-"
+        if not licence.startswith(LICENSE_PREAMBLE):
+            return f"{LICENSE_PREAMBLE}{licence.lower().replace(' ','-')}"
+        return licence
+
     def _parse_spdx3_data(self, data):
         packages = {}
         spdx_package = SBOMPackage()
@@ -915,8 +921,8 @@ class SPDXParser:
                     f'{licence_expression[element.get("expandedlicensing_subjectLicense")]}+'
                 )
             elif element_type == "expandedlicensing_CustomLicense":
-                licence_expression[element_id] = element.get(
-                    "expandedlicensing_CustomLicense"
+                licence_expression[element_id] = self._create_user_defined_licence_id(
+                    element.get("name")
                 )
         # Look for metadata
         # Should always have softwareSbom element, but just in case...
