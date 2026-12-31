@@ -17,11 +17,12 @@ from lib4sbom.data.relationship import SBOMRelationship
 from lib4sbom.exception import SBOMParserException
 from lib4sbom.license import LicenseScanner
 from lib4sbom.sbom import ParserType
+from lib4sbom.data.vulnerability import Vulnerability
 
 
 class SPDXParser:
     def __init__(self):
-        # Vulnerabilities not in SPDX
+        # Vulnerabilities only in SPDX3
         self.vulnerabilities = []
         # Services not in SPDX
         self.services = []
@@ -834,6 +835,12 @@ class SPDXParser:
         return licence
 
     def _parse_spdx3_data(self, data):
+        vuln_status = {
+            "underInvestigationFor": "under_investigation",
+            "doesNotAffect": "not_affected",
+            "affects": "affected",
+            "fixedIn": "fixed"
+        }
         packages = {}
         spdx_package = SBOMPackage()
         files = {}
@@ -855,6 +862,7 @@ class SPDXParser:
         specversion = "3.0.1"
         # Default creation time
         created = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+        vuln_info = Vulnerability(validation="spdx")
 
         for element in data:
             # Get type and identifier. Mulitple ways of specifying type and id!
@@ -924,6 +932,36 @@ class SPDXParser:
                 licence_expression[element_id] = self._create_user_defined_licence_id(
                     element.get("name")
                 )
+            elif element_type in ["security_VexUnderInvestigationVulnAssessmentRelationship",
+                                  "security_VexNotAffectedVulnAssessmentRelationship",
+                                  "security_VexAffectedVulnAssessmentRelationship",
+                                  "security_VexFixedVulnAssessmentRelationship"]:
+                vuln_info.initialise()
+                vuln_info.set_status(vuln_status[element["relationshipType"]])
+                vuln_info.set_id(element["from"].replace("urn:spdx.dev:vuln-",""))
+                # Get affected item
+                if element["security_assessedElement"].startswith("urn:"):
+                    assessed_element = element["security_assessedElement"].replace("urn:","").split("-")
+                    name=assessed_element[1]
+                    version=assessed_element[2]
+                    if assessed_element[0] != "generic":
+                        # Purl element
+                        vuln_info.set_value("purl",f"pkg:{assessed_element[0]}/{name}@{version}")
+                    vuln_info.set_name(name)
+                    vuln_info.set_release(version)
+                vuln_info.set_value("created", element["security_publishedTime"])
+                if element.get("justificationType") is not None:
+                    vuln_info.set_value("justification", element.get("justificationType"))
+                if element.get("impactStatementTime") is not None:
+                    vuln_info.set_value("action_timestamp", element.get("impactStatementTime"))
+                if element.get("actionStatement") is not None:
+                    vuln_info.set_value("comment", element.get("actionStatement"))
+                    vuln_info.set_value("action_timestamp", element.get("actionStatementTime"))
+                # Product information
+                # for p in element["to"]:
+                #     product = p.replace("urn:product-","").split("-")
+                #     product_info={"name":product[0], "version": product[1]}
+                self.vulnerabilities.append(vuln_info.get_vulnerability())
         # Look for metadata
         # Should always have softwareSbom element, but just in case...
         if doc_id is not None:
