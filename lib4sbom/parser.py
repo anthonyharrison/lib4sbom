@@ -92,8 +92,7 @@ class SBOMParser:
         else:
             # Filename extension is not recognised, so identify the SBOM
             # format and type from the file contents
-            with open(filename, "r", encoding="utf-8") as f:
-                sbom_string = f.read()
+            sbom_string = self._read_text(filename)
             self._parse_sbom(sbom_string)
             if (
                 len(self.get_document()) == 0
@@ -114,6 +113,32 @@ class SBOMParser:
         with open(filename, "r", encoding="utf-8") as f:
             sbom_string = f.read()
         self._parse_sbom(sbom_string, parser_type)
+
+    def _read_text(self, filename: str) -> str:
+        """Reads a file which may not be a text file
+
+        Binary files (e.g. images, videos or archives) are identified from
+        the start of the file, so that large files are not read completely
+
+        Parameters
+        ----------
+        filename : string
+            The filename
+
+        Returns
+        -------
+        content : string
+        """
+        with open(filename, "rb") as f:
+            binary_file = b"\0" in f.read(8192)
+        if not binary_file:
+            try:
+                return Path(filename).read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                pass
+        if self.debug:
+            print(f"{filename} is not a text file")
+        raise SBOMParserException(f"No SBOM data identified in file {filename}")
 
     def parse_string(self, sbom_string: str) -> None:
         """Parses a SBOM string

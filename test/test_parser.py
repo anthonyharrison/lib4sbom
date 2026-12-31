@@ -1,6 +1,7 @@
 import json
 import os
 import tempfile
+from unittest.mock import patch
 
 import pytest
 
@@ -74,6 +75,44 @@ class TestParser:
                 sbom_parser.parse_file(test_filename)
         finally:
             os.unlink(test_filename)
+
+    @pytest.mark.parametrize(
+        "content",
+        (
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR",
+            # Text which is not UTF-8
+            "caf\u00e9".encode("latin-1"),
+        ),
+    )
+    def test_parse_file_not_text_no_filename_extension(self, tmp_path, content):
+        test_file = tmp_path / "test_file"
+        test_file.write_bytes(content)
+        with pytest.raises(SBOMParserException):
+            SBOMParser().parse_file(str(test_file))
+
+    @pytest.mark.parametrize(
+        "content, sbom_type",
+        (
+            ("name: paint\nversion: 1.0\n", None),
+            (
+                '{"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1, '
+                '"components": [{"type": "library", "name": "paint", '
+                '"version": "1.0"}]}',
+                "cyclonedx",
+            ),
+        ),
+    )
+    def test_parse_string_only_loads_spdx_as_yaml(self, content, sbom_type):
+        # Loading YAML is slow, so it is not done for other content
+        sbom_parser = SBOMParser()
+        with patch("lib4sbom.spdx.spdx_parser.yaml.safe_load") as safe_load:
+            sbom_parser.parse_string(content)
+        safe_load.assert_not_called()
+        if sbom_type is None:
+            assert not sbom_parser.get_document()
+        else:
+            assert sbom_parser.get_type() == sbom_type
+            assert sbom_parser.get_packages()
 
     def test_parse_file_jsonld_no_filename_extension(self):
         # SPDX 3.x JSON-LD content in a file without a recognised filename
