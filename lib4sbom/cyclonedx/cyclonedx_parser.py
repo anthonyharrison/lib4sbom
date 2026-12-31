@@ -689,8 +689,6 @@ class CycloneDXParser:
         """parses CycloneDX JSON BOM file extracting package name, version and license"""
         files = {}
         relationships = []
-        # First relationship is assumed to be the root element
-        relationship_type = " DESCRIBES "
         vulnerabilities = []
         services = []
         definitions = []
@@ -811,8 +809,12 @@ class CycloneDXParser:
                 if "dependencies" in data:
                     if self.debug:
                         print("Processing Dependencies")
+                    root_ref = cyclonedx_document.get_value("bom-ref")
                     for d in data["dependencies"]:
                         source_id = d["ref"]
+                        relationship_type = (
+                            "DESCRIBES" if source_id == root_ref else "DEPENDS_ON"
+                        )
                         # Get source name
                         source = None
                         if source_id in self.id:
@@ -835,7 +837,6 @@ class CycloneDXParser:
                                     )
                                 elif self.debug:
                                     print(f"[ERROR] Unable to find {target_id}")
-                        relationship_type = " DEPENDS_ON "
                     if self.debug:
                         print(relationships)
                 if "vulnerabilities" in data:
@@ -1225,17 +1226,16 @@ class CycloneDXParser:
             for component in components.findall(self.schema + "component"):
                 self._parse_component_xml(component)
 
-    def parse_dependencies_xml(self):
+    def parse_dependencies_xml(self, root_ref=None):
         relationships = []
         cyclonedx_relationship = SBOMRelationship()
-        # First relationship is assumed to be the root element
-        relationship_type = " DESCRIBES "
         for dependency in self.root.findall(self.schema + "dependencies"):
             for depends in dependency.findall(self.schema + "dependency"):
                 source = depends.attrib["ref"]
                 if source not in self.id:
                     continue
                 source_id = self.id[source]
+                relationship_type = "DESCRIBES" if source == root_ref else "DEPENDS_ON"
                 for depend in depends.findall(self.schema + "dependency"):
                     # CycloneDX dependencies may reference services as well as
                     # components. Services are not currently represented in
@@ -1252,7 +1252,6 @@ class CycloneDXParser:
                         source, depend.attrib["ref"]
                     )
                     relationships.append(cyclonedx_relationship.get_relationship())
-                    relationship_type = " DEPENDS_ON "
         return relationships
 
     def parse_vulnerabilities_xml(self):
@@ -1271,7 +1270,7 @@ class CycloneDXParser:
         self.schema = self.root.tag[: self.root.tag.find("}") + 1]
         document = self.parse_document_xml()
         self.parse_components_xml()
-        dependencies = self.parse_dependencies_xml()
+        dependencies = self.parse_dependencies_xml(document.get_value("bom-ref"))
         vulnerabilities = self.parse_vulnerabilities_xml()
         services = self.parse_services_xml()
         self.parsed["document"] = document
