@@ -367,13 +367,15 @@ class TestCycloneDXGenerator:
         ]
         package = {
             "name": "example",
-            "version": "1.0",
+            "version": 1,
             "type": "library",
             "licenselist": license_entries,
         }
         generator.generateComponent("1-example", "library", package)
         licenses = generator.getBOM()["components"][0]["licenses"]
         assert licenses == [{"license": entry} for entry in license_entries]
+        package = generator.getBOM()["components"][0]
+        assert package["version"] == "1"
 
     def test_generate_xml_license_list_preserves_acknowledgements(self):
         generator = test_module(cyclonedx_format="xml")
@@ -456,12 +458,5 @@ class TestCycloneDXGenerator:
         xml = "\n".join(generator.getBOM())
         assert '<license bom-ref="license-mit">' in xml
         assert "acknowledgement=" not in xml
-        package = {
-            "name": "example",
-            "version": 1,
-            "type": "library",
-        }
-        generator.generateComponent("1-example.", "library", package)
-        package = generator.getBOM()["components"][0]
-        assert package["version"] == "1"
+
         
