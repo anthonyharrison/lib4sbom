@@ -36,6 +36,73 @@ class TestCycloneDX_parser:
         result = test_parser.parse(sbom_string)
         assert len(result["packages"]) > 0
 
+    @pytest.mark.parametrize("root_first", [True, False])
+    def test_json_dependency_order(self, root_first):
+        dependencies = [
+            {"ref": "app", "dependsOn": ["a", "b"]},
+            {"ref": "a", "dependsOn": ["b"]},
+            {"ref": "b", "dependsOn": []},
+        ]
+        bom = {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "version": 1,
+            "metadata": {
+                "component": {"type": "application", "name": "demo", "bom-ref": "app"}
+            },
+            "components": [
+                {"type": "library", "name": "alpha", "bom-ref": "a"},
+                {"type": "library", "name": "beta", "bom-ref": "b"},
+            ],
+            "dependencies": dependencies if root_first else dependencies[::-1],
+        }
+        result = test_module().parse(json.dumps(bom))
+        assert sorted(
+            (r["source_id"], r["type"], r["target_id"]) for r in result["relationships"]
+        ) == [
+            ("a", "DEPENDS_ON", "b"),
+            ("app", "DESCRIBES", "a"),
+            ("app", "DESCRIBES", "b"),
+        ]
+
+    def test_json_dependency_without_metadata(self):
+        bom = {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "version": 1,
+            "components": [
+                {"type": "library", "name": "alpha", "bom-ref": "a"},
+                {"type": "library", "name": "beta", "bom-ref": "b"},
+            ],
+            "dependencies": [{"ref": "a", "dependsOn": ["b"]}, {"ref": "b"}],
+        }
+        result = test_module().parse(json.dumps(bom))
+        assert [r["type"] for r in result["relationships"]] == ["DEPENDS_ON"]
+
+    def test_xml_dependency_order(self):
+        bom = """<bom xmlns="http://cyclonedx.org/schema/bom/1.6" version="1">
+          <metadata>
+            <component type="application" bom-ref="app"><name>demo</name></component>
+          </metadata>
+          <components>
+            <component type="library" bom-ref="a"><name>alpha</name></component>
+            <component type="library" bom-ref="b"><name>beta</name></component>
+          </components>
+          <dependencies>
+            <dependency ref="a"><dependency ref="b"/></dependency>
+            <dependency ref="app"><dependency ref="a"/><dependency ref="b"/></dependency>
+            <dependency ref="b"/>
+          </dependencies>
+        </bom>"""
+        result = test_module().parse(bom)
+        assert [
+            (r["source_id"], r["type"], r["target_id"]) for r in result["relationships"]
+        ] == [
+            ("a", "DEPENDS_ON", "b"),
+            ("app", "DESCRIBES", "a"),
+            ("app", "DESCRIBES", "b"),
+        ]
+
     def test_parse_cyclonedx_multiple_licenses_json(self):
         test_parser = test_module()
         sbom_string = self._read_test_file("testapp2.json")
