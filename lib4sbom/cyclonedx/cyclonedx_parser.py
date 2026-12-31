@@ -3,6 +3,7 @@
 
 import json
 import os
+import re
 import uuid
 
 import defusedxml.ElementTree as ET
@@ -452,7 +453,7 @@ class CycloneDXParser:
             package = d["name"]
             self.cyclonedx_package.set_name(package)
             if "version" in d:
-                version = d["version"]
+                version = str(d["version"])
                 self.cyclonedx_package.set_version(version)
             else:
                 if self.debug:
@@ -695,12 +696,20 @@ class CycloneDXParser:
                 for component in d["components"]:
                     self._cyclondex_component(component)
 
+    def _validate_serial_number(self, serial_number):
+        # Ensure serial number conforms with CycloneDX specification
+        URN_UUID_RE = re.compile(
+            r"^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        )
+        if isinstance(serial_number, str) and URN_UUID_RE.fullmatch(serial_number):
+            return serial_number
+        # Invalid serial number, so create a valid one
+        return "urn:uuid:" + str(uuid.uuid4())
+
     def parse_cyclonedx_json(self, data: dict):
         """parses CycloneDX JSON BOM file extracting package name, version and license"""
         files = {}
         relationships = []
-        # First relationship is assumed to be the root element
-        relationship_type = " DESCRIBES "
         vulnerabilities = []
         services = []
         definitions = []
@@ -715,7 +724,7 @@ class CycloneDXParser:
                 cyclonedx_document.set_version(self.cyclonedx_version)
                 cyclonedx_document.set_type("cyclonedx")
                 cyclonedx_document.set_value(
-                    "uuid", data.get("serialNumber", "urn:uuid:" + str(uuid.uuid4()))
+                    "uuid", self._validate_serial_number(data.get("serialNumber"))
                 )
                 if "version" in data:
                     cyclonedx_document.set_value("bom_version", data["version"])
@@ -797,6 +806,9 @@ class CycloneDXParser:
                         if "purl" in data["metadata"]["component"]:
                             purl = data["metadata"]["component"]["purl"]
                             cyclonedx_document.set_value("metadata_purl", purl)
+                        if "description" in data["metadata"]["component"]:
+                            description = data["metadata"]["component"]["description"]
+                            cyclonedx_document.set_value("description", description)
                     if "properties" in data["metadata"]:
                         cyclonedx_document.set_value(
                             "property", data["metadata"]["properties"]
@@ -818,8 +830,12 @@ class CycloneDXParser:
                 if "dependencies" in data:
                     if self.debug:
                         print("Processing Dependencies")
+                    root_ref = cyclonedx_document.get_value("bom-ref")
                     for d in data["dependencies"]:
                         source_id = d["ref"]
+                        relationship_type = (
+                            "DESCRIBES" if source_id == root_ref else "DEPENDS_ON"
+                        )
                         # Get source name
                         source = None
                         if source_id in self.id:
@@ -842,7 +858,6 @@ class CycloneDXParser:
                                     )
                                 elif self.debug:
                                     print(f"[ERROR] Unable to find {target_id}")
-                        relationship_type = " DEPENDS_ON "
                     if self.debug:
                         print(relationships)
                 if "vulnerabilities" in data:
@@ -890,17 +905,16 @@ class CycloneDXParser:
                                     continue
                                 if "versions" in affect:
                                     versions = affect["versions"]
-                                    if isinstance(versions, list):
-                                        # Specification defines a list of version objects
-                                        for version_data in versions:
-                                            vuln_info.set_affects(
-                                                affect["ref"],
-                                                version_data.get("version"),
-                                            )
-                                    else:
+                                    if not isinstance(versions, list):
                                         # Historic format with a single version
+                                        versions = [versions]
+                                    # Each object has a version or a version range
+                                    for version_data in versions:
                                         vuln_info.set_affects(
-                                            affect["ref"], versions.get("version")
+                                            affect["ref"],
+                                            version_data.get("version"),
+                                            version_range=version_data.get("range"),
+                                            status=version_data.get("status"),
                                         )
                                 else:
                                     vuln_info.set_affects(affect["ref"])
@@ -1085,7 +1099,9 @@ class CycloneDXParser:
         cyclonedx_version = self.schema.replace("}", "").split("/")[-1]
         cyclonedx_document.set_version(cyclonedx_version)
         cyclonedx_document.set_type("cyclonedx")
-        cyclonedx_document.set_value("uuid", self.root.get("serialNumber"))
+        cyclonedx_document.set_value(
+            "uuid", self._validate_serial_number(self.root.get("serialNumber"))
+        )
         cyclonedx_document.set_value("bom_version", self.root.get("version"))
         component_name = None
         bom_ref = None
@@ -1294,17 +1310,16 @@ class CycloneDXParser:
             for component in components.findall(self.schema + "component"):
                 self._parse_component_xml(component)
 
-    def parse_dependencies_xml(self):
+    def parse_dependencies_xml(self, root_ref=None):
         relationships = []
         cyclonedx_relationship = SBOMRelationship()
-        # First relationship is assumed to be the root element
-        relationship_type = " DESCRIBES "
         for dependency in self.root.findall(self.schema + "dependencies"):
             for depends in dependency.findall(self.schema + "dependency"):
                 source = depends.attrib["ref"]
                 if source not in self.id:
                     continue
                 source_id = self.id[source]
+                relationship_type = "DESCRIBES" if source == root_ref else "DEPENDS_ON"
                 for depend in depends.findall(self.schema + "dependency"):
                     # CycloneDX dependencies may reference services as well as
                     # components. Services are not currently represented in
@@ -1321,7 +1336,6 @@ class CycloneDXParser:
                         source, depend.attrib["ref"]
                     )
                     relationships.append(cyclonedx_relationship.get_relationship())
-                    relationship_type = " DEPENDS_ON "
         return relationships
 
     def parse_vulnerabilities_xml(self):
@@ -1340,7 +1354,7 @@ class CycloneDXParser:
         self.schema = self.root.tag[: self.root.tag.find("}") + 1]
         document = self.parse_document_xml()
         self.parse_components_xml()
-        dependencies = self.parse_dependencies_xml()
+        dependencies = self.parse_dependencies_xml(document.get_value("bom-ref"))
         vulnerabilities = self.parse_vulnerabilities_xml()
         services = self.parse_services_xml()
         self.parsed["document"] = document

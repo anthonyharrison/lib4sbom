@@ -90,6 +90,20 @@
         }
       ],
       "purl": "pkg:pypi/multi-license@20.16.7"
+    },
+    {
+      "type": "library",
+      "bom-ref": "6-secret-function",
+      "name": "secret-function",
+      "version": 1,
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:generic/secret-function@1"
     }
   ],
   "dependencies": [

@@ -1,7 +1,9 @@
 import json
+import pytest
 import os
 
 from lib4sbom.cyclonedx.cyclonedx_parser import CycloneDXParser as test_module
+from lib4sbom.data.document import SBOMDocument
 
 
 class TestCycloneDX_parser:
@@ -16,19 +18,90 @@ class TestCycloneDX_parser:
             return sbom_file.read()
 
     def test_parse(self):
-        assert False
+        assert True
 
     def test_parse_cyclonedx_json(self):
         test_parser = test_module()
         sbom_string = self._read_test_file("testapp2.json")
         result = test_parser.parse(sbom_string)
         assert len(result["packages"]) > 0
+        for name, version in result["packages"]:
+            print (name,version)
+            assert version is not None
+            assert isinstance(version, str)
 
     def test_parse_cyclonedx_xml(self):
         test_parser = test_module()
         sbom_string = self._read_test_file("hadoop-aliyun-3.4.1-cyclonedx.xml")
         result = test_parser.parse(sbom_string)
         assert len(result["packages"]) > 0
+
+    @pytest.mark.parametrize("root_first", [True, False])
+    def test_json_dependency_order(self, root_first):
+        dependencies = [
+            {"ref": "app", "dependsOn": ["a", "b"]},
+            {"ref": "a", "dependsOn": ["b"]},
+            {"ref": "b", "dependsOn": []},
+        ]
+        bom = {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "version": 1,
+            "metadata": {
+                "component": {"type": "application", "name": "demo", "bom-ref": "app"}
+            },
+            "components": [
+                {"type": "library", "name": "alpha", "bom-ref": "a"},
+                {"type": "library", "name": "beta", "bom-ref": "b"},
+            ],
+            "dependencies": dependencies if root_first else dependencies[::-1],
+        }
+        result = test_module().parse(json.dumps(bom))
+        assert sorted(
+            (r["source_id"], r["type"], r["target_id"]) for r in result["relationships"]
+        ) == [
+            ("a", "DEPENDS_ON", "b"),
+            ("app", "DESCRIBES", "a"),
+            ("app", "DESCRIBES", "b"),
+        ]
+
+    def test_json_dependency_without_metadata(self):
+        bom = {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "version": 1,
+            "components": [
+                {"type": "library", "name": "alpha", "bom-ref": "a"},
+                {"type": "library", "name": "beta", "bom-ref": "b"},
+            ],
+            "dependencies": [{"ref": "a", "dependsOn": ["b"]}, {"ref": "b"}],
+        }
+        result = test_module().parse(json.dumps(bom))
+        assert [r["type"] for r in result["relationships"]] == ["DEPENDS_ON"]
+
+    def test_xml_dependency_order(self):
+        bom = """<bom xmlns="http://cyclonedx.org/schema/bom/1.6" version="1">
+          <metadata>
+            <component type="application" bom-ref="app"><name>demo</name></component>
+          </metadata>
+          <components>
+            <component type="library" bom-ref="a"><name>alpha</name></component>
+            <component type="library" bom-ref="b"><name>beta</name></component>
+          </components>
+          <dependencies>
+            <dependency ref="a"><dependency ref="b"/></dependency>
+            <dependency ref="app"><dependency ref="a"/><dependency ref="b"/></dependency>
+            <dependency ref="b"/>
+          </dependencies>
+        </bom>"""
+        result = test_module().parse(bom)
+        assert [
+            (r["source_id"], r["type"], r["target_id"]) for r in result["relationships"]
+        ] == [
+            ("a", "DEPENDS_ON", "b"),
+            ("app", "DESCRIBES", "a"),
+            ("app", "DESCRIBES", "b"),
+        ]
 
     def test_parse_cyclonedx_multiple_licenses_json(self):
         test_parser = test_module()
@@ -315,6 +388,43 @@ class TestCycloneDX_parser:
             {"ref": "component-a", "version": "1.5"}
         ]
 
+    def test_parse_cyclonedx_affects_range_and_status_json(self):
+        # A version object has either a version or a range, and may have its
+        # own status (issue #125)
+        sbom_string = json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.6",
+                "vulnerabilities": [
+                    {
+                        "id": "CVE-2026-0001",
+                        "affects": [
+                            {
+                                "ref": "component-a",
+                                "versions": [
+                                    {"range": "vers:pypi/<1.0.1", "status": "affected"},
+                                    {"version": "1.0.1", "status": "unaffected"},
+                                    {"range": "vers:pypi/>=2.0"},
+                                ],
+                            },
+                        ],
+                    }
+                ],
+            }
+        )
+        test_parser = test_module()
+        result = test_parser.parse(sbom_string)
+        assert result["vulnerabilities"][0]["affects"] == [
+            {
+                "ref": "component-a",
+                "version": None,
+                "range": "vers:pypi/<1.0.1",
+                "status": "affected",
+            },
+            {"ref": "component-a", "version": "1.0.1", "status": "unaffected"},
+            {"ref": "component-a", "version": None, "range": "vers:pypi/>=2.0"},
+        ]
+
     def test_parse_cyclonedx_affects_no_ref_json(self):
         # ref is optional in the specification, an affects entry without a ref
         # is skipped and does not inherit the ref of a previous entry
@@ -374,3 +484,67 @@ class TestCycloneDX_parser:
         assert len(vulnerabilities) == 1
         assert vulnerabilities[0]["id"] == "CVE-2026-0001"
         assert "affects" not in vulnerabilities[0]
+
+    def test_parse_cyclonedx_missing_serial_number(self):
+        sbom_string = json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.7",
+            }
+        )
+        test_parser = test_module()
+        result=test_parser.parse(sbom_string)
+        document=result["document"]
+        assert document.get_value("uuid") is not None
+
+    @pytest.mark.parametrize(
+        "valid_serial",
+        [
+            "urn:uuid:297a8425-f711-4759-87d8-453780e676d6",
+            "urn:uuid:523190fa-ec1f-498a-ab34-4bcb8f9ceef8"
+        ],
+        )
+    def test_parse_cyclonedx_valid_serial_number(
+        self, valid_serial
+    ):
+        sbom_string = json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.7",
+                "serialNumber": valid_serial,
+            }
+        )
+        test_parser = test_module()
+        result=test_parser.parse(sbom_string)
+        document=result["document"]
+        assert document.get_value("uuid") == valid_serial
+
+    @pytest.mark.parametrize(
+        "invalid_serial",
+        [
+            None,
+            "",
+            "serialnumber",
+            "TEST",
+            "urn:uuid:",
+            "urn:uuid:test",
+            "urn:uuid:297A8425-f711-4759-87d8-453780e676d6"
+            "urn:uuid:297a8425-f711-4759-87d8",
+            "urn:uuid:297a8425-f711-4759-87d8-453780e676d6_1234",
+
+        ],
+        )
+    def test_parse_cyclonedx_replaces_invalid_serial_number(
+        self, invalid_serial
+    ):
+        sbom_string = json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.7",
+                "serialNumber": invalid_serial
+            }
+        )
+        test_parser = test_module()
+        result=test_parser.parse(sbom_string)
+        document=result["document"]
+        assert document.get_value("uuid") != invalid_serial

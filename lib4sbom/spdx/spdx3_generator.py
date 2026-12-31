@@ -52,6 +52,7 @@ class SPDX3Generator:
         self.spdx_version = self.SPDX_VERSION
         self.license_info = []
         self.license_id = 1
+        self.generate_license = {}
 
     def getBOM(self):
         return self.doc
@@ -272,6 +273,7 @@ class SPDX3Generator:
                 license_details["relationshipType"] = license_attributes[key]
                 # Detect if a valid SPDX license. Licence expressions are ignored
                 licence_url = None
+                user_license_url = None
                 if not self.license.license_expression(component_details[key]):
                     if self.license.license_exception(component_details[key]):
                         licence_type = "expandedlicensing_ListedLicense"
@@ -320,14 +322,22 @@ class SPDX3Generator:
                             component_details[key]
                         )
                         licence_url = self.license.get_license_url(licence_id)
-                        licence_type = "simplelicensing_LicenseExpression"
-                        licence_type_data = {
-                            "simplelicensing_licenseExpression": component_details[key],
-                            "simplelicensing_licenseListVersion": self.license_list_id,
-                        }
+                        if licence_url is not None:
+                            licence_type = "simplelicensing_LicenseExpression"
+                            licence_type_data = {
+                                "simplelicensing_licenseExpression": component_details[
+                                    key
+                                ],
+                                "simplelicensing_licenseListVersion": self.license_list_id,
+                            }
+                        else:
+                            # May be a user defined licence
+                            user_license_url = self.generate_license.get(licence_id)
                 if licence_url is not None:
                     licence_ref = self.create_type(licence_type, licence_type_data)
                     license_details["to"] = [licence_ref]
+                elif user_license_url is not None:
+                    license_details["to"] = [user_license_url]
                 else:
                     license_details["to"] = [
                         "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/NoAssertionLicense"
@@ -433,6 +443,14 @@ class SPDX3Generator:
             # No validation
             return license
 
+    def get_user_licence_ident(self, name, licence):
+        for lic in self.license_info:
+            # Have we found licence name?
+            if lic["name"] == name:
+                return lic["id"]
+        # Not provided by the user so only use if it is a SPDX license
+        return self.license.find_license(licence)
+
     def _text(file, text_item):
         if text_item not in ["NONE", "NOASSERTION"]:
             if len(text_item) > 0:
@@ -457,7 +475,7 @@ class SPDX3Generator:
         component["name"] = package
         if "version" in package_info:
             version = package_info["version"]
-            component["versionInfo"] = version
+            component["versionInfo"] = str(version)
         elif self.debug:
             print(f"[WARNING] **** version missing for {package}")
         if "type" in package_info:
@@ -507,15 +525,9 @@ class SPDX3Generator:
         if "licenseconcluded" in package_info:
             if "licensename" in package_info:
                 # User defined license
-                component["licenseConcluded"] = self.license_ref()
-                self.license_info.append(
-                    {
-                        "id": self.license_ref(),
-                        "name": package_info["licensename"],
-                        "text": package_info.get("licensetext", ""),
-                    }
+                component["licenseConcluded"] = self.get_user_licence_ident(
+                    package_info["licensename"], package_info["licenseconcluded"]
                 )
-                self.license_id = self.license_id + 1
             else:
                 component["licenseConcluded"] = self.license_ident(
                     package_info["licenseconcluded"]
@@ -523,15 +535,9 @@ class SPDX3Generator:
         if "licensedeclared" in package_info:
             if "licensename" in package_info:
                 # User defined license
-                component["licenseDeclared"] = self.license_ref()
-                self.license_info.append(
-                    {
-                        "id": self.license_ref(),
-                        "name": package_info["licensename"],
-                        "text": package_info.get("licensetext", ""),
-                    }
+                component["licenseDeclared"] = self.get_user_licence_ident(
+                    package_info["licensename"], package_info["licensedeclared"]
                 )
-                self.license_id = self.license_id + 1
             else:
                 component["licenseDeclared"] = self.license_ident(
                     package_info["licensedeclared"]
@@ -676,11 +682,11 @@ class SPDX3Generator:
         self.create_file(component)
 
     def generateJSONLicenseDetails(self, id, name, license_text, comment):
-        self.create_type(
+        return self.create_type(
             "expandedlicensing_CustomLicense",
             {
                 "simplelicensing_licenseText": license_text,
-                "name": id,
+                "name": name,
                 "comment": comment,
             },
         )
@@ -696,10 +702,18 @@ class SPDX3Generator:
         self.generateJSONFileDetails(file, id, file_info, parent_id, relationship)
 
     def addLicenseDetails(self, user_licenses):
+        user_ids = [license.get("id") for license in user_licenses]
         for license in user_licenses:
+            license_id = license.get("id")
+            if not license_id:
+                # Generate an id which isn't already in use
+                while self.license_ref() in user_ids:
+                    self.license_id = self.license_id + 1
+                license_id = self.license_ref()
+                self.license_id = self.license_id + 1
             self.license_info.append(
                 {
-                    "id": license["id"],
+                    "id": license_id,
                     "name": license.get("name", ""),
                     "text": license.get("text", ""),
                     "comment": license.get("comment", ""),
@@ -708,12 +722,14 @@ class SPDX3Generator:
 
     def generateLicenseDetails(self):
         for license_info in self.license_info:
-            self.generateJSONLicenseDetails(
+            id = self.generateJSONLicenseDetails(
                 license_info.get("id", ""),
                 license_info.get("name", ""),
                 license_info.get("text", ""),
                 license_info.get("comment", ""),
             )
+            if license_info.get("id") is not None:
+                self.generate_license[license_info.get("id")] = id
 
     def generateRelationship(self, from_id, to_id, relationship_type):
         # May need to update id to refer to SPDX document.

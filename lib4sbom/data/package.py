@@ -67,7 +67,7 @@ class SBOMPackage:
 
     def set_version(self, version):
         # self.package["version"] = self._semantic_version(version)
-        self.package["version"] = version
+        self.package["version"] = str(version)
         my_id = self.package.get("id")
         my_name = self.get_name()
         if my_id is None and my_name is not None:
@@ -240,6 +240,8 @@ class SBOMPackage:
             "rfc-9116",
             "other",
         ]
+        # Reference type may be RDF URI e.g. http://spdx.org/rdf/references/cpe23Type
+        ref_type = ref_type.strip().rsplit("/")[-1]
         if len(locator) > 0:
             # Allow multiple entries
             if category in [

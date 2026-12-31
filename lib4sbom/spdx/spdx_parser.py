@@ -17,11 +17,12 @@ from lib4sbom.data.relationship import SBOMRelationship
 from lib4sbom.exception import SBOMParserException
 from lib4sbom.license import LicenseScanner
 from lib4sbom.sbom import ParserType
+from lib4sbom.data.vulnerability import Vulnerability
 
 
 class SPDXParser:
     def __init__(self):
-        # Vulnerabilities not in SPDX
+        # Vulnerabilities only in SPDX3
         self.vulnerabilities = []
         # Services not in SPDX
         self.services = []
@@ -90,7 +91,10 @@ class SPDXParser:
                 pass
 
         # Check for SPDX YAML
-        if parser_type == ParserType.SPDX_YML or parser_type is None:
+        # Loading YAML is slow, so skip content which cannot be an SPDX document
+        if parser_type == ParserType.SPDX_YML or (
+            parser_type is None and "SPDXID" in sbom_string
+        ):
             try:
                 yml_data = yaml.safe_load(sbom_string)
                 if "SPDXID" in yml_data:
@@ -125,14 +129,18 @@ class SPDXParser:
             "Deployed": "operations",
             "Runtime": "discovery",
         }
-        if comment.startswith("SBOM Type: "):
-            sbomtype = comment.split(" ")[2]
-            return sbomtype_to_lifecycle[sbomtype]
-        return None
+        sbomtype = re.match(r"SBOM Type: (\w+)", comment)
+        if sbomtype is None:
+            return None
+        # The comment is free text so the type may not be a known one
+        return sbomtype_to_lifecycle.get(sbomtype.group(1).capitalize())
 
     def _validate_license(self, license_id):
         # correct licence ids
         return self.license_scanner.find_license_id(license_id)
+
+    def _normalise_ref_type(self, ref_type):
+        return ref_type.strip().rsplit("/")[-1]
 
     def parse_spdx_tag(self, lines: list[str]):
         """parses SPDX tag value file extracting all SBOM data"""
@@ -236,7 +244,7 @@ class SPDXParser:
                 comment = extracted_data
                 lifecycle = self.get_lifecycle(comment)
                 if lifecycle is not None:
-                    spdx_document.set_value("lifcycle", lifecycle)
+                    spdx_document.set_value("lifecycle", lifecycle)
             if line_elements[0] == "FileName":
                 # Is this a new file?
                 if file is not None and file not in files:
@@ -412,7 +420,7 @@ class SPDXParser:
                 # Therefore capture all data after Tag
                 ext_elements = line.split("ExternalRef:", 1)[1].strip().rstrip("\n")
                 ref_category = ext_elements.split()[0]
-                ref_type = ext_elements.split()[1]
+                ref_type = self._normalise_ref_type(ext_elements.split()[1])
                 ref_locator = ext_elements.split()[2]
                 if ref_type == "purl":
                     # Validate purl
@@ -456,7 +464,7 @@ class SPDXParser:
             files[file] = spdx_file.get_file()
         if package is not None:
             # Save package metadata
-            package_tuple = (package, version, spdx_id)
+            package_tuple = (package, str(version), spdx_id)
             if package_tuple in packages:
                 if self.debug:
                     print(f"Duplicate package detected {package} {version}")
@@ -676,7 +684,7 @@ class SPDXParser:
                                     ref_type,
                                     ref_locator,
                                 )
-                        package_tuple = (package, version, id)
+                        package_tuple = (package, str(version), id)
                         if package_tuple in packages:
                             if self.debug:
                                 print(f"Duplicate package detected {package} {version}")
@@ -761,7 +769,10 @@ class SPDXParser:
                 if not version_match:
                     continue
                 version = version_match.group(1)
-                packages[(package, version)] = {"name": package, "version": version}
+                packages[(package, str(version))] = {
+                    "name": package,
+                    "version": str(version),
+                }
         # self.parsed["document"] = spdx_document
         # self.parsed["files"] = files
         self.parsed["packages"] = packages
@@ -798,7 +809,10 @@ class SPDXParser:
             version = version_match.text
             if version is None:
                 continue
-            packages[(package, version)] = {"name": package, "version": version}
+            packages[(package, str(version))] = {
+                "name": package,
+                "version": str(version),
+            }
         # self.parsed["document"] = spdx_document
         # self.parsed["files"] = files
         self.parsed["packages"] = packages
@@ -817,7 +831,19 @@ class SPDXParser:
         #     self.user_licences,
         # )
 
+    def _create_user_defined_licence_id(self, licence):
+        LICENSE_PREAMBLE = "LicenseRef-"
+        if not licence.startswith(LICENSE_PREAMBLE):
+            return f"{LICENSE_PREAMBLE}{licence.lower().replace(' ','-')}"
+        return licence
+
     def _parse_spdx3_data(self, data):
+        vuln_status = {
+            "underInvestigationFor": "under_investigation",
+            "doesNotAffect": "not_affected",
+            "affects": "affected",
+            "fixedIn": "fixed"
+        }
         packages = {}
         spdx_package = SBOMPackage()
         files = {}
@@ -839,6 +865,7 @@ class SPDXParser:
         specversion = "3.0.1"
         # Default creation time
         created = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+        vuln_info = Vulnerability(validation="spdx")
 
         for element in data:
             # Get type and identifier. Mulitple ways of specifying type and id!
@@ -904,8 +931,42 @@ class SPDXParser:
                 licence_expression[element_id] = (
                     f'{licence_expression[element.get("expandedlicensing_subjectLicense")]}+'
                 )
+            elif element_type == "expandedlicensing_CustomLicense":
+                licence_expression[element_id] = self._create_user_defined_licence_id(
+                    element.get("name")
+                )
+            elif element_type in ["security_VexUnderInvestigationVulnAssessmentRelationship",
+                                  "security_VexNotAffectedVulnAssessmentRelationship",
+                                  "security_VexAffectedVulnAssessmentRelationship",
+                                  "security_VexFixedVulnAssessmentRelationship"]:
+                vuln_info.initialise()
+                vuln_info.set_status(vuln_status[element["relationshipType"]])
+                vuln_info.set_id(element["from"].replace("urn:spdx.dev:vuln-",""))
+                # Get affected item
+                if element["security_assessedElement"].startswith("urn:"):
+                    assessed_element = element["security_assessedElement"].replace("urn:","").split("-")
+                    name=assessed_element[1]
+                    version=assessed_element[2]
+                    if assessed_element[0] != "generic":
+                        # Purl element
+                        vuln_info.set_value("purl",f"pkg:{assessed_element[0]}/{name}@{version}")
+                    vuln_info.set_name(name)
+                    vuln_info.set_release(version)
+                vuln_info.set_value("created", element["security_publishedTime"])
+                if element.get("justificationType") is not None:
+                    vuln_info.set_value("justification", element.get("justificationType"))
+                if element.get("impactStatementTime") is not None:
+                    vuln_info.set_value("action_timestamp", element.get("impactStatementTime"))
+                if element.get("actionStatement") is not None:
+                    vuln_info.set_value("comment", element.get("actionStatement"))
+                    vuln_info.set_value("action_timestamp", element.get("actionStatementTime"))
+                # Product information
+                # for p in element["to"]:
+                #     product = p.replace("urn:product-","").split("-")
+                #     product_info={"name":product[0], "version": product[1]}
+                self.vulnerabilities.append(vuln_info.get_vulnerability())
         # Look for metadata
-        # Should alays have softwareSbom element, but just in case...
+        # Should always have softwareSbom element, but just in case...
         if doc_id is not None:
             spdx_document.set_version(specversion)
             spdx_document.set_id(doc_id)
@@ -1021,7 +1082,9 @@ class SPDXParser:
                             for ext_ref in element["externalIdentifier"]:
                                 # Could be a list of refs or an entry
                                 if type(ext_ref) is dict:
-                                    ref_type = ext_ref.get("externalIdentifierType")
+                                    ref_type = self._normalise_ref_type(
+                                        ext_ref.get("externalIdentifierType")
+                                    )
 
                                     if ref_type is not None:
                                         ref_locator = ext_ref["identifier"]
@@ -1084,7 +1147,7 @@ class SPDXParser:
                                 )
                             )
                 if spdx_package.get_name() is not None:
-                    package_tuple = (name, version, id)
+                    package_tuple = (name, str(version), id)
                     if package_tuple in packages:
                         if self.debug:
                             print(f"Duplicate package detected {name} {version}")

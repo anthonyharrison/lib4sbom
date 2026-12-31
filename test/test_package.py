@@ -28,6 +28,10 @@ class TestPackage:
         test_item = test_module()
         test_item.set_version("test_version")
         assert test_item.get_value("version") == "test_version"
+        test_item.set_version(1)
+        assert test_item.get_value("version") == "1"
+        test_item.set_version(1.10)
+        assert test_item.get_value("version") == "1.1"
 
     def test_set_supplier(self):
         test_item = test_module()

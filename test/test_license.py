@@ -14,6 +14,10 @@ class TestLicenseScanner:
         tm = test_module()
         assert len(tm.get_license_version()) > 0
 
+    def test_license_data_loaded_once(self):
+        assert test_module().licenses is test_module().licenses
+        assert test_module().exceptions is test_module().exceptions
+
     # Synonymn checks
     def test_check_synonym(self):
         tm = test_module()

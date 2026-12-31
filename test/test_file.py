@@ -30,11 +30,12 @@ class TestFile:
 
     def test_set_checksum(self):
         test_item = test_module()
-        test_item.set_checksum("sha1", "03AB567890de")
-        # This in an invalid checksum value
+        checksum = "AAAaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        test_item.set_checksum("SHA256", checksum)
+        # This in an invalid checksum type and value
         test_item.set_checksum("sha1", "invalid_sum")
-        # All checkums are stored as lower case
-        assert test_item.get_value("checksum") == [["sha1", "03ab567890de"]]
+        # All checksums are stored as lower case
+        assert test_item.get_value("checksum") == [["SHA256", checksum.lower()]]
 
     def test_set_licenseconcluded(self):
         test_item = test_module()

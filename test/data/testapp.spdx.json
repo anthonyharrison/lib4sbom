@@ -42,6 +42,16 @@
       "filesAnalyzed": "false",
       "licenseDeclared": "NOASSERTION",
       "copyrightText": "NOASSERTION"
+    },
+      {
+      "SPDXID": "SPDXRef-Package-4-secret",
+      "name": "secret",
+      "versionInfo": 1,
+      "supplier": "person: unknown",
+      "downloadLocation": "NONE",
+      "filesAnalyzed": "false",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
     }
   ],
   "relationships": [
@@ -58,6 +68,11 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relatedSpdxElement": "SPDXRef-Package-3-tomcat",
+      "relationshipType": "DESCRIBES"
+    },
+      {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relatedSpdxElement": "SPDXRef-Package-4-secret",
       "relationshipType": "DESCRIBES"
     }
   ]

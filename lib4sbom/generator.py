@@ -8,6 +8,7 @@ import semantic_version
 
 from lib4sbom.cyclonedx.cyclonedx_generator import CycloneDXGenerator
 from lib4sbom.data.document import SBOMDocument
+from lib4sbom.data.vulnerability import Vulnerability
 from lib4sbom.output import SBOMOutput
 from lib4sbom.sbom import SBOMData
 from lib4sbom.spdx.spdx3_generator import SPDX3Generator
@@ -329,6 +330,8 @@ class SBOMGenerator:
                     relationship,
                 )
                 id = id + 1
+        if "vulnerabilities" in sbom_data:
+            print("VULNERABILITES not yet supported")
         if "relationships" in sbom_data:
             for relationship in sbom_data["relationships"]:
                 if (

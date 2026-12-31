@@ -222,7 +222,7 @@ class SBOMCryptography:
     # Protocol
 
     def set_version(self, version):
-        self.cryptography["version"] = version
+        self.cryptography["version"] = str(version)
 
     # Crypto Material
 

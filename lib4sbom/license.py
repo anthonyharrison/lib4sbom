@@ -4,7 +4,15 @@
 
 import json
 import os
+from functools import lru_cache
 from pathlib import Path
+
+
+@lru_cache(maxsize=None)
+def _load_json(filename):
+    # The license data does not change, so each file is only loaded once
+    with open(filename, "r", encoding="utf-8") as f:
+        return json.load(f)
 
 
 class LicenseScanner:
@@ -17,15 +25,13 @@ class LicenseScanner:
         self.licenses = {}
         license_path = os.path.join(license_dir, "license_data", "spdx_licenses.json")
         if self._check_file(license_path):
-            with open(license_path, "r", encoding="utf-8") as licfile:
-                self.licenses = json.load(licfile)
+            self.licenses = _load_json(license_path)
         self.exceptions = {}
         exception_path = os.path.join(
             license_dir, "license_data", "spdx_exceptions.json"
         )
         if self._check_file(exception_path):
-            with open(exception_path, "r", encoding="utf-8") as exception_file:
-                self.exceptions = json.load(exception_file)
+            self.exceptions = _load_json(exception_path)
         # Set up list of license synonyms
         synonym_file = os.path.join(license_dir, "license_data", "license_synonyms.txt")
         self.license_synonym = {}
@@ -367,6 +373,7 @@ class LicenseScanner:
             "copyleft",
             "weakcopyleft",
             "permissive",
+            "publicdomain",
             "unknown",
         )
         # Return most onerous category of license found

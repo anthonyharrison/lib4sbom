@@ -20,7 +20,7 @@ class SBOMDefinition:
         self._validate("name", name)
 
     def set_version(self, version):
-        self._validate("version", version)
+        self._validate("version", str(version))
 
     def set_description(self, description):
         self._validate("description", description)
