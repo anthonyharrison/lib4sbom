@@ -278,6 +278,8 @@ class SBOMPackage:
         return escaped
 
     def set_cpe(self, vector, cpetype="cpe23Type"):
+        # CPE type may be RDF URI e.g. http://spdx.org/rdf/references/cpe23Type
+        cpetype = cpetype.strip().rsplit("/")[-1]
         if cpetype in ["cpe22Type", "cpe23Type"]:
             # Validate vector
             elements = vector.replace("\\:", "$").split(":")
@@ -351,6 +353,8 @@ class SBOMPackage:
         if "externalreference" in self.package:
             for e in self.package["externalreference"]:
                 category, element, value = e
+                # CPE type may be RDF URI e.g. http://spdx.org/rdf/references/cpe23Type
+                element = element.strip().rsplit("/")[-1]
                 if element in ["cpe22Type", "cpe23Type"]:
                     return value
         return None
