@@ -90,7 +90,10 @@ class SPDXParser:
                 pass
 
         # Check for SPDX YAML
-        if parser_type == ParserType.SPDX_YML or parser_type is None:
+        # Loading YAML is slow, so skip content which cannot be an SPDX document
+        if parser_type == ParserType.SPDX_YML or (
+            parser_type is None and "SPDXID" in sbom_string
+        ):
             try:
                 yml_data = yaml.safe_load(sbom_string)
                 if "SPDXID" in yml_data:
