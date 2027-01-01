@@ -30,6 +30,56 @@ class TestCycloneDX_parser:
             assert version is not None
             assert isinstance(version, str)
 
+    @pytest.mark.parametrize(
+        "version, tools, creators",
+        [
+            ("1.5", {"services": [{"name": "scanner"}]}, ["scanner"]),
+            (
+                "1.6",
+                {"services": [{"name": "scanner", "version": "2"}]},
+                ["scanner#2"],
+            ),
+            (
+                "1.7",
+                {
+                    "components": [{"type": "application", "name": "builder"}],
+                    "services": [{"name": "scanner", "version": "2"}],
+                },
+                ["builder", "scanner#2"],
+            ),
+            ("1.6", {}, []),
+            ("1.5", [], []),
+            ("1.4", [{"vendor": "example"}, {"name": "scanner"}], ["scanner"]),
+            ("1.4", [{"name": "scanner", "version": "2"}], ["scanner#2"]),
+            ("1.6", [{"name": "one"}, {"name": "two"}], ["one", "two"]),
+            # Also retain support for the nested array form read by older releases.
+            ("1.5", [{"components": [{"name": "builder"}]}], ["builder"]),
+        ],
+    )
+    def test_json_metadata_tools(self, version, tools, creators):
+        bom = {
+            "bomFormat": "CycloneDX",
+            "specVersion": version,
+            "version": 1,
+            "metadata": {
+                "tools": tools,
+                "authors": [{"name": "Alex"}],
+                "component": {"type": "application", "name": "app", "bom-ref": "app"},
+            },
+            "components": [
+                {"type": "library", "name": "lib", "version": "1", "bom-ref": "lib"}
+            ],
+            "dependencies": [{"ref": "app", "dependsOn": ["lib"]}],
+        }
+        result = test_module().parse(json.dumps(bom))
+        assert list(result["packages"]) == [("lib", "1")]
+        assert [(r["source_id"], r["target_id"]) for r in result["relationships"]] == [
+            ("app", "lib")
+        ]
+        assert result["document"].get_creator() == [
+            ["tool", name] for name in creators
+        ] + [["person", "Alex#"]]
+
     def test_parse_cyclonedx_xml(self):
         test_parser = test_module()
         sbom_string = self._read_test_file("hadoop-aliyun-3.4.1-cyclonedx.xml")
