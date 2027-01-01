@@ -696,6 +696,21 @@ class CycloneDXParser:
                 for component in d["components"]:
                     self._cyclondex_component(component)
 
+    def _json_tools(self, tools):
+        # Since 1.5, components and services are both optional in the tools object.
+        if isinstance(tools, dict):
+            yield from tools.get("components", [])
+            yield from tools.get("services", [])
+        elif isinstance(tools, list):
+            if self.debug and self._cyclonedx_15():
+                print("Legacy tool(s) specification still being used.")
+            for tool in tools:
+                # Older releases also accepted components nested in a list entry.
+                if isinstance(tool, dict) and "components" in tool:
+                    yield from tool["components"]
+                else:
+                    yield tool
+
     def _validate_serial_number(self, serial_number):
         # Ensure serial number conforms with CycloneDX specification
         URN_UUID_RE = re.compile(
@@ -741,42 +756,13 @@ class CycloneDXParser:
                                 cyclonedx_document.set_value(
                                     "lifecycle", lifecycle["phase"]
                                 )
-                    if "tools" in data["metadata"]:
-                        if self._cyclonedx_15():
-                            if "components" in data["metadata"]["tools"]:
-                                for component in data["metadata"]["tools"][
-                                    "components"
-                                ]:
-                                    name = component["name"]
-                                    if "version" in component:
-                                        name = f'{name}#{component["version"]}'
-                                    cyclonedx_document.set_creator("tool", name)
-                            else:
-                                # This is the legacy interface which is deprecated.
-                                if self.debug:
-                                    print(
-                                        "Legacy tool(s) specification still being used."
-                                    )
-                                if "components" in data["metadata"]["tools"][0]:
-                                    name = ""
-                                    if (
-                                        "name"
-                                        in data["metadata"]["tools"][0]["components"][0]
-                                    ):
-                                        name = data["metadata"]["tools"][0][
-                                            "components"
-                                        ][0]["name"]
-                                    if (
-                                        "version"
-                                        in data["metadata"]["tools"][0]["components"][0]
-                                    ):
-                                        name = f'{name}#{data["metadata"]["tools"][0]["components"][0]["version"]}'
-                                    cyclonedx_document.set_creator("tool", name)
-                        else:
-                            name = data["metadata"]["tools"][0]["name"]
-                            if "version" in data["metadata"]["tools"]:
-                                name = f'{name}#{data["metadata"]["tools"][0]["name"]}'
-                            cyclonedx_document.set_creator("tool", name)
+                    for tool in self._json_tools(data["metadata"].get("tools")):
+                        if not isinstance(tool, dict) or not tool.get("name"):
+                            continue
+                        name = tool["name"]
+                        if "version" in tool:
+                            name = f'{name}#{tool["version"]}'
+                        cyclonedx_document.set_creator("tool", name)
                     if "authors" in data["metadata"]:
                         for a in data["metadata"]["authors"]:
                             name = f'{a.get("name","")}#{a.get("email","")}'
