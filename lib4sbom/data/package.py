@@ -305,7 +305,7 @@ class SBOMPackage:
             self.set_externalreference("SECURITY", cpetype, new_vector)
 
     def set_purl(self, purl_value):
-        if len(purl_value) > 0:
+        if isinstance(purl_value,str) and len(purl_value) > 0:
             self.set_externalreference("PACKAGE_MANAGER", "purl", purl_value)
 
     def set_copyrighttext(self, text):

@@ -12,21 +12,24 @@ class SBOMIdentifier:
         self.identifier = None
         self.errors = []
         self.fixed_parts = {}
-        self.purl_identifer = purl_identifier.strip()
+        if isinstance(purl_identifier, str) and len(purl_identifier) > 0:
+            self.purl_identifier = purl_identifier.strip()
+        else:
+            self.purl_identifier = ""
 
     def validate(self):
         # Scheme Validation
-        if not self.purl_identifer.startswith("pkg:"):
+        if not self.purl_identifier.startswith("pkg:"):
             self.errors.append(
-                f"PURL identifier {self.purl_identifer} must always start with pkg"
+                f"PURL identifier {self.purl_identifier} must always start with pkg"
             )
             return False
 
         try:
             # Parse using the library (handles normalisation/encoding)
-            p = PackageURL.from_string(self.purl_identifer)
+            p = PackageURL.from_string(self.purl_identifier)
         except ValueError:
-            self.errors.append(f"Invalid PURL: {self.purl_identifer}")
+            self.errors.append(f"Invalid PURL: {self.purl_identifier}")
             return False
 
         # Store component parts to enable correction
@@ -108,6 +111,8 @@ if __name__ == "__main__":
         "pkg:python:numpy@2.3",
         "pkg:",
         "pkg:pypi/fred" "",
+        "",
+        None
     ]
 
     for test in test_purls:

@@ -224,12 +224,14 @@ class TestCycloneDX_parser:
                         "name": "mixed-license",
                         "version": "1.0",
                         "licenses": licenses,
+                        "purl": None,
                     }
                 ],
             }
         )
         result = test_parser.parse(sbom_string)
         package = next(iter(result["packages"].values()))
+        assert package.get("purl") is None
         assert package["licenselist"] == [license["license"] for license in licenses]
 
     def test_parse_cyclonedx_xml_multiple_licenses_uniform_acknowledgement(self):
