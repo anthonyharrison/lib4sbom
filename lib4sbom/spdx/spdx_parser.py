@@ -704,6 +704,21 @@ class SPDXParser:
                         d["relatedSpdxElement"],
                     )
                     relationships.append(spdx_relationship.get_relationship())
+            # documentDescribes is shorthand for DESCRIBES. Keep explicit
+            # relationships in their original order and direction.
+            targets = data.get("documentDescribes")
+            if isinstance(targets, list) and targets:
+                document_id = data["SPDXID"]
+                missing = dict.fromkeys(t for t in targets if isinstance(t, str))
+                for rel in relationships:
+                    if rel["source"] == document_id and rel["type"] == "DESCRIBES":
+                        missing.pop(rel["target"], None)
+                    elif rel["target"] == document_id and rel["type"] == "DESCRIBED_BY":
+                        missing.pop(rel["source"], None)
+                for target in missing:
+                    spdx_relationship.initialise()
+                    spdx_relationship.set_relationship(document_id, "DESCRIBES", target)
+                    relationships.append(spdx_relationship.get_relationship())
         self.parsed["document"] = spdx_document
         self.parsed["files"] = files
         self.parsed["packages"] = packages
