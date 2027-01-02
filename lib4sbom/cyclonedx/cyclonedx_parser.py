@@ -689,7 +689,10 @@ class CycloneDXParser:
                     "crypto", self.crypto.get_cryptography()
                 )
             # Save package metadata
-            self.packages[(package, version)] = self.cyclonedx_package.get_package()
+            # Components can share a name and version, so the bom-ref is needed too
+            self.packages[(package, version, bom_ref)] = (
+                self.cyclonedx_package.get_package()
+            )
             self.id[bom_ref] = package
             # Handle component assemblies
             if "components" in d:
@@ -1284,7 +1287,10 @@ class CycloneDXParser:
                     self.cyclonedx_package.set_downloadlocation(ref_url)
 
         # Save package metadata
-        self.packages[(package, version)] = self.cyclonedx_package.get_package()
+        # Components can share a name and version, so the bom-ref is needed too
+        self.packages[(package, version, bom_ref)] = (
+            self.cyclonedx_package.get_package()
+        )
         self.id[bom_ref] = package
         # Handle component assembly
         for components in component.findall(self.schema + "components"):
