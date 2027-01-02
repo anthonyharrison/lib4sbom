@@ -25,7 +25,7 @@ class TestCycloneDX_parser:
         sbom_string = self._read_test_file("testapp2.json")
         result = test_parser.parse(sbom_string)
         assert len(result["packages"]) > 0
-        for name, version in result["packages"]:
+        for name, version, _ in result["packages"]:
             print (name,version)
             assert version is not None
             assert isinstance(version, str)
@@ -72,7 +72,7 @@ class TestCycloneDX_parser:
             "dependencies": [{"ref": "app", "dependsOn": ["lib"]}],
         }
         result = test_module().parse(json.dumps(bom))
-        assert list(result["packages"]) == [("lib", "1")]
+        assert list(result["packages"]) == [("lib", "1", "lib")]
         assert [(r["source_id"], r["target_id"]) for r in result["relationships"]] == [
             ("app", "lib")
         ]
@@ -153,14 +153,53 @@ class TestCycloneDX_parser:
             ("app", "DESCRIBES", "b"),
         ]
 
+    @pytest.mark.parametrize("as_xml", [False, True])
+    @pytest.mark.parametrize("with_ref", [False, True])
+    def test_components_with_same_name_and_version(self, as_xml, with_ref):
+        # As in the SBOM of OWASP Juice Shop: cookie and its types are two packages
+        purls = ["pkg:npm/%40types/cookie@0.4.1", "pkg:npm/cookie@0.4.1"]
+        if as_xml:
+            components = "".join(
+                '<component type="library"'
+                + (f' bom-ref="{purl}"' if with_ref else "")
+                + f"><name>cookie</name><version>0.4.1</version><purl>{purl}</purl>"
+                "</component>"
+                for purl in purls
+            )
+            sbom = (
+                '<bom xmlns="http://cyclonedx.org/schema/bom/1.4" version="1">'
+                f"<components>{components}</components></bom>"
+            )
+            result = test_module().parse(sbom)
+        else:
+            components = [
+                {"type": "library", "name": "cookie", "version": "0.4.1", "purl": purl}
+                for purl in purls
+            ]
+            if with_ref:
+                for component in components:
+                    component["bom-ref"] = component["purl"]
+            sbom = {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.4",
+                "components": components,
+            }
+            result = test_module().parse(json.dumps(sbom))
+
+        references = [
+            package["externalreference"][0][2]
+            for package in result["packages"].values()
+        ]
+        assert references == purls
+
     def test_parse_cyclonedx_multiple_licenses_json(self):
         test_parser = test_module()
         sbom_string = self._read_test_file("testapp2.json")
         result = test_parser.parse(sbom_string)
         multi_license = None
-        for name, version in result["packages"]:
-            if name == "multi-license":
-                multi_license = result["packages"][(name, version)]
+        for package in result["packages"].values():
+            if package["name"] == "multi-license":
+                multi_license = package
                 break
         assert multi_license is not None, "Did not find expected package multi-license"
         assert "licenselist" not in multi_license
